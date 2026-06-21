@@ -26,12 +26,19 @@ _Last updated: 2026-06-21_
   new persistence); byte-stable + exact round-trip. 120 tests green; ruff +
   mypy(strict) clean. ADR-0007. See [[05-domain-model]] and [[07-replay-model]].
 
+- 🟡 **Phase 6 — Visualization Platform** — Built. Read-only HTTP API
+  (`agent_recorder/server/`, pure stdlib `http.server`, zero new deps) over the
+  existing use cases + dark-first TS/React UI (`frontend/`, 8 screens: Trace
+  Explorer, Timeline, Replay, Context Inspector, Decision Graph, Diff, RCA,
+  Settings). Web tier holds no business logic (engine + codec only). ruff +
+  mypy(strict, 71 files) clean; full live HTTP round trip smoke-verified in
+  plain Python. Open item: run `pytest` + frontend `vitest`/`Playwright` in a
+  clean shell (sandbox pytest wedged mid-session). ADR-0008. See
+  [[14-ui-design-system]] and [[02-system-architecture]].
+
 ## Next up (awaiting explicit approval — STOP CONDITION)
-- ⏭️ **Phase 6 — Visualization Platform.** Not started. Requires user go-ahead.
-  - First steps: a thin read-only HTTP API exposing the existing Python use
-    cases (record/replay/diff/snapshot/rca), then a premium dark-first TS/React
-    UI with 8 screens, tested with vitest + Playwright.
-    See [[14-ui-design-system]] and [[02-system-architecture]].
+- ⏭️ **Phase 7 — Enterprise.** Not started. RBAC, multi-user, retention/erasure,
+  Postgres/S3 adapters, encryption-at-rest, compliance/audit exports.
 
 ## Decisions locked
 - Stack: **Python SDK + TypeScript/React frontend**.
@@ -53,6 +60,8 @@ _Last updated: 2026-06-21_
 - RCA root cause is temporal (earliest failing span), not semantic causal
   inference; performance/cost anomaly rules deferred until a defined budget
   exists; no separate RCA latency gate (ADR-0007).
+- Phase 6 HTTP API is localhost/dev-facing (CORS `*`, no auth); binding beyond
+  localhost is out of scope until Phase 7 adds authentication (ADR-0008).
 - Vendor auto-instrumentation fragility across openai/anthropic/langgraph churn
   (deferred; `instrument()` and replay `live` mode are guarded).
 - Inline-payload default could bloat large traces — BlobStore offloading ready to

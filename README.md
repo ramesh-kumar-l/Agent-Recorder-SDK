@@ -9,13 +9,13 @@ the Semantic Control Plane (SCP) — it integrates with SCP behind explicit port
 SCP answers *"what does the system know?"*; Agent Recorder answers *"why did the
 system do that?"*
 
-> Status: **Phase 5 — Root Cause Analysis.** Record complete execution traces to
-> local JSON (redacting sensitive data before persistence), deterministically
+> Status: **Phase 6 — Visualization Platform.** Record complete execution traces
+> to local JSON (redacting sensitive data before persistence), deterministically
 > **replay** them step by step, **diff** two runs to spot regressions,
 > **snapshot** the agent's context state (prompt / memory-ref / policy / tools /
 > env), and **explain** why a run ended as it did (root cause + decision path +
-> findings). Inspect, export, replay, diff, snapshot and analyse via the CLI.
-> The visualization platform (Phase 6) and beyond are on the
+> findings). Inspect everything via the CLI, a stdlib **HTTP API**, or the
+> dark-first **React UI** (8 screens). Enterprise controls (Phase 7) are on the
 > [roadmap](project-memory-bank/04-roadmap.md).
 
 ## Why
@@ -108,6 +108,23 @@ See [`examples/quickstart.py`](examples/quickstart.py),
 [`examples/diff_demo.py`](examples/diff_demo.py),
 [`examples/snapshot_demo.py`](examples/snapshot_demo.py) and
 [`examples/rca_demo.py`](examples/rca_demo.py) for fuller demos.
+
+## Visualization (Phase 6)
+
+A read-only HTTP API and a dark-first React UI sit over the same use cases.
+
+```bash
+python scripts/seed_store.py .agent-recorder   # optional: representative data
+agent-recorder-server --path .agent-recorder   # stdlib API on :8787 (zero deps)
+
+cd frontend && npm install && npm run dev       # UI on :5173 (proxies /api)
+```
+
+The API is read-only JSON: `GET /api/traces`, `/api/traces/{id}`,
+`/api/traces/{id}/replay`, `/api/traces/{id}/rca`, `/api/diff?left=&right=`,
+`/api/snapshots`, `/api/snapshots/{id}`, `/api/health`. The UI has eight screens
+(Trace Explorer, Timeline, Replay, Context Inspector, Decision Graph, Diff, Root
+Cause, Settings). See [`frontend/README.md`](frontend/README.md) and ADR-0008.
 
 ## How it works
 

@@ -29,5 +29,50 @@ jobs:
       - name: Type-check (mypy)
         run: uv run mypy
 
-      - name: Test (pytest, includes capture-overhead gate)
+      - name: Test (pytest, includes capture-overhead gate + HTTP API)
         run: uv run pytest
+
+  frontend:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v3
+
+      - name: Set up Python
+        run: uv venv --python 3.12
+
+      - name: Install SDK (for the API server)
+        run: uv pip install -e ".[dev]"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install UI deps
+        working-directory: frontend
+        run: npm ci
+
+      - name: Type-check (tsc)
+        working-directory: frontend
+        run: npm run typecheck
+
+      - name: Unit/component tests (vitest)
+        working-directory: frontend
+        run: npm test
+
+      - name: Install Playwright browsers
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Seed store and start API
+        run: |
+          uv run python scripts/seed_store.py .agent-recorder
+          uv run agent-recorder-server --path .agent-recorder &
+          sleep 2
+
+      - name: E2E (Playwright)
+        working-directory: frontend
+        run: npm run e2e

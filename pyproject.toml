@@ -38,6 +38,7 @@ Repository = "https://github.com/ramesh152/Agent-Recorder-SDK"
 
 [project.scripts]
 agent-recorder = "agent_recorder.cli.main:main"
+agent-recorder-server = "agent_recorder.server.__main__:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["sdk/agent_recorder"]

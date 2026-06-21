@@ -3,18 +3,24 @@
 _The compressed "save state." Read this first on resume, after the numbered
 memory-bank files. Update before ending any major feature._
 
-_Last updated: 2026-06-21 — Phase 5 complete._
+_Last updated: 2026-06-22 — Phase 6 built (test runners pending clean shell)._
 
 ## Where we are
-**Phase 5 — Root Cause Analysis: COMPLETE.** On top of Phases 1–4, the SDK now
-explains *why* a recorded trace ended as it did: `RcaReport` (outcome, root
-cause, decision path, findings) + `ar.rca(trace_id)`, `agent-recorder rca
-<trace_id>` CLI. Replay-assisted (reuses the Phase 2 `ReplayEngine`); root cause
-is the earliest failing span; findings come from a small, conservative,
-deterministic rule library (span errors, timeouts, cancellations, empty
-retrievals, recovered errors, missing output). No new persistence (computed
-on-demand); byte-stable + exact codec round-trip. 120 tests green; ruff +
-mypy(strict) clean. Repo releasable. See [[implementation-status]], ADR-0007.
+**Phase 6 — Visualization Platform: BUILT.** A read-only HTTP API (pure stdlib
+`http.server`, zero new deps) + a dark-first TS/React UI (8 screens) sit over the
+Phase 1–5 use cases. The web tier holds **no business logic**: each route calls
+an existing engine and serializes with an existing codec. New
+`agent_recorder/server/` (handlers/app/main) + `frontend/` (Vite + TS strict).
+Console script `agent-recorder-server`. Verified this session: ruff clean, mypy
+--strict clean (71 files incl. server), and the full live HTTP round trip via
+standalone Python smoke (health/CORS/traces/rca/snapshots/404/400 + clean
+shutdown). NOTE: `pytest` and `npm test`/`e2e` were not run to completion this
+session — the sandbox pytest runner wedged mid-session (plain Python works);
+re-run in a fresh shell. See [[implementation-status]], ADR-0008.
+
+Prior: **Phase 5 — Root Cause Analysis: COMPLETE** (`RcaReport` + `ar.rca`,
+replay-assisted, earliest-failing-span root cause, conservative finding rules;
+120 tests green). See ADR-0007.
 
 Prior: **Phase 4 — Context Snapshot Engine: COMPLETE** (`Snapshot` +
 `ar.snapshot`, `SnapshotStore` + `LocalSnapshotStore`, references-only
@@ -46,19 +52,25 @@ memory/policy, redaction before persistence). See ADR-0006.
 - Persistence is **synchronous** (once per trace, off the per-step hot path) —
   justified by the benchmark; async batching deferred to server-side ingest.
 
-## What's next (NOT started — needs explicit approval per STOP CONDITION)
-**Phase 6 — Visualization Platform.** Premium dark-first TS/React UI (8 screens:
-Trace Explorer, Timeline, Replay, Context Inspector, Decision Graph, Diff, RCA,
-Settings) over a thin HTTP API exposing the existing Python use cases; vitest +
-Playwright. First step: design the read-only HTTP API surface over
-record/replay/diff/snapshot/rca, then scaffold the frontend. Exit criteria in
-[[implementation-status]]. See [[14-ui-design-system]] and [[02-system-architecture]].
+## What's next
+1. **Verify Phase 6 in a clean shell** (the only open Phase 6 item): `uv run
+   pytest` (full suite, incl. `tests/integration/test_server_api.py`); then
+   `cd frontend && npm install && npm run typecheck && npm test && npm run e2e`
+   (e2e needs `agent-recorder-server` on :8787 over a seeded store —
+   `python scripts/seed_store.py .agent-recorder`).
+2. **Phase 7 — Enterprise** (gated on approval, STOP CONDITION): RBAC,
+   multi-user, retention/erasure, Postgres/S3 adapters, encryption-at-rest,
+   compliance/audit exports. See [[04-roadmap]].
 
 ## How to run
 ```
 uv pip install -e ".[dev]"
 uv run ruff check sdk tests && uv run mypy && uv run pytest
 python examples/quickstart.py
+# Phase 6 visualization:
+python scripts/seed_store.py .agent-recorder
+agent-recorder-server --path .agent-recorder        # API on :8787
+cd frontend && npm install && npm run dev            # UI on :5173
 ```
 
 ## Open items / debt (small)

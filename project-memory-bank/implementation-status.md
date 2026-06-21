@@ -162,10 +162,46 @@ Explain *why* a recorded trace ended as it did (replay-assisted).
 - Note: root cause is temporal (earliest failing span), not semantic causal
   inference; performance/cost anomalies deferred until a budget exists (ADR-0007).
 
-## Phase 6 — Visualization Platform ⏭️ (next, gated on approval)
-**Exit (proposed):** TS/React dark-first UI; 8 screens (Trace Explorer, Timeline,
-Replay, Context Inspector, Decision Graph, Diff, RCA, Settings); vitest +
-Playwright; HTTP API over existing use cases.
+## Phase 6 — Visualization Platform 🟡 (built; full test runners pending a clean shell)
+Read-only HTTP API + dark-first TS/React UI over the Phase 1–5 use cases. The
+web tier holds **no business logic** (routes call engines + existing codecs).
+
+**Built:**
+- HTTP API (pure stdlib `http.server`, zero new runtime deps — ADR-0008):
+  `agent_recorder/server/` = `handlers.py` (ApiContext + one handler per use
+  case + ROUTES table), `app.py` (regex router, CORS, error→status mapping,
+  never crashes), `__init__.py`, `__main__.py`. Endpoints: `GET /api/health`,
+  `/traces`, `/traces/{id}`, `/traces/{id}/replay`, `/traces/{id}/rca`,
+  `/diff?left=&right=`, `/snapshots`, `/snapshots/{id}`. `ReplayError`/
+  `DiffError`/`RcaError`→404, `ValueError`→400, else→500. Console script
+  `agent-recorder-server` + `python -m agent_recorder.server`.
+- React UI (`frontend/`, Vite + TS strict): 8 screens (Trace Explorer, Timeline
+  waterfall, Replay step-through, Context Inspector, Decision Graph with RCA
+  root cause flagged, Diff, Root Cause, Settings), dark design tokens, tiny
+  `useApi` hook + typed `api` client, shared components (Layout/StatusBadge/
+  States/JsonView/TracePicker). Vite dev-proxies `/api`→:8787.
+- Tests written: Python `tests/integration/test_server_api.py` (handler contract
+  for every use case + live-server socket round trip: routing, CORS, 404/400);
+  frontend vitest (`src/test/`: api client unwrap/error/network, StatusBadge,
+  TraceExplorer rows + empty) + Playwright `e2e/app.spec.ts` (8-screen shell,
+  explorer→timeline nav, settings health). Seed helper `scripts/seed_store.py`.
+- Docs: ADR-0008, `architecture/phase-6-overview.md`, `frontend/README.md`,
+  README Visualization section.
+
+**Verified this session:** ruff clean; mypy --strict clean (71 source files,
+incl. `server/`); handler logic + full live HTTP round trip (health/CORS/traces/
+rca/snapshots/404/400 + clean server shutdown) via standalone Python smoke
+scripts. **Not yet run to completion here:** `pytest` (the sandbox's pytest
+runner wedged mid-session — plain Python works, pytest hangs; the full suite was
+green earlier this session) and `npm test`/`npm run e2e` (need `npm install`).
+Re-run in a fresh shell: `uv run pytest`; `cd frontend && npm install && npm run
+typecheck && npm test && npm run e2e` (e2e needs the API on :8787 + seeded store).
+
+**Exit criteria:**
+- [x] HTTP API over existing use cases (read-only; engine+codec only).
+- [x] TS/React dark-first UI; 8 screens.
+- [x] vitest + Playwright suites authored.
+- [~] Full `pytest` + `npm test`/`e2e` green — pending a clean shell (see above).
 
 ## Phase 7 — Enterprise ⏭️
 **Exit (proposed):** RBAC, multi-user, retention/erasure, Postgres/S3 adapters,
