@@ -1,0 +1,40 @@
+"""Shared fixtures: deterministic recorders backed by a temp local store."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from agent_recorder.adapters.export.json_exporter import JsonExporter
+from agent_recorder.adapters.storage.local_json_store import LocalJSONStore
+from agent_recorder.application.recorder import Recorder
+from agent_recorder.redaction.default_redactor import DefaultRedactor, NoopRedactor
+from agent_recorder.testing import FrozenClock, SequenceIdGen
+
+
+@pytest.fixture
+def store_path(tmp_path: Path) -> Path:
+    return tmp_path / ".agent-recorder"
+
+
+def _make_recorder(path: Path, redactor) -> Recorder:  # type: ignore[no-untyped-def]
+    return Recorder(
+        clock=FrozenClock(start_ns=1_700_000_000_000_000_000),
+        id_gen=SequenceIdGen(time_ms=1),
+        store=LocalJSONStore(path),
+        redactor=redactor,
+        exporters=[JsonExporter()],
+    )
+
+
+@pytest.fixture
+def recorder(store_path: Path) -> Recorder:
+    """Deterministic recorder with default redaction enabled."""
+    return _make_recorder(store_path, DefaultRedactor())
+
+
+@pytest.fixture
+def recorder_plain(store_path: Path) -> Recorder:
+    """Deterministic recorder with redaction disabled (byte-stable traces)."""
+    return _make_recorder(store_path, NoopRedactor())

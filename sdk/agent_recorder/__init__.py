@@ -1,0 +1,51 @@
+"""Agent Recorder SDK — OpenTelemetry for AI Cognition.
+
+Record, replay, diff and explain why AI agents do what they do. This is the
+observability/replayability layer for agents; it integrates with (never
+reimplements) the Semantic Control Plane. See project-memory-bank/.
+
+Quickstart::
+
+    import agent_recorder as ar
+
+    with ar.record("support-agent.run", input={"q": "hello"}) as trace:
+        with trace.span("llm", name="openai.chat") as span:
+            span.set(provider="openai", model="gpt-4o")
+            ...
+        trace.set_output(answer="hi!")
+"""
+
+from __future__ import annotations
+
+from agent_recorder.api import (
+    configure,
+    export,
+    get_recorder,
+    get_trace,
+    instrument,
+    list_traces,
+    record,
+    record_fn,
+    reset,
+)
+from agent_recorder.domain.span import SpanKind
+from agent_recorder.domain.trace import Trace
+from agent_recorder.domain.value_objects import Status
+
+__version__ = "0.1.0"
+
+__all__ = [
+    "__version__",
+    "configure",
+    "record",
+    "record_fn",
+    "instrument",
+    "get_trace",
+    "list_traces",
+    "export",
+    "get_recorder",
+    "reset",
+    "Trace",
+    "SpanKind",
+    "Status",
+]

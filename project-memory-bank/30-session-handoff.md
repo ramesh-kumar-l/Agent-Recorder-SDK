@@ -1,33 +1,40 @@
 # 30 — Session Handoff
 
-_Last updated: 2026-06-21_
+_Last updated: 2026-06-21 — Phase 1 complete._
 
 ## Read order for next session
-Per MEMORY BANK FIRST PRINCIPLE, read `project-memory-bank/` in order 00→18, then 26, then this file before any task.
+Per MEMORY BANK FIRST PRINCIPLE, read `project-memory-bank/` 00→18, then 26, then
+**`active-context.md`** and **`implementation-status.md`**, then this file.
 
 ## Where we are
-- Repo is greenfield: `LICENSE`, stub `README.md`, and the now-complete **memory bank** (21 files).
-- No SDK code, no tests, no frontend, no scaffold yet.
+- **Phase 1 — Execution Recording: COMPLETE.** Working SDK at `sdk/agent_recorder/`,
+  56 tests green, ruff + mypy(strict) clean, CLI + example work. Repo releasable.
 
 ## What was just done
-- Bootstrapped all 21 memory-bank files.
-- Locked stack (**Python SDK + TS/React frontend**) and **SCP-as-external-boundary** decision.
+- Implemented the full Phase 1 stack: domain, ports, serialization, redaction,
+  adapters, Recorder, public API, CLI. Added tests (unit/property/integration/
+  benchmark), ADR-0001/0002/0003, architecture overview, README, CI, example.
+- Created `implementation-status.md` + `active-context.md` save-state files.
 
 ## What's next (NOT started — needs explicit approval)
-**Phase 1 — Execution Recording.** First actions at kickoff:
-1. Scaffold repo: `sdk/agent_recorder/{domain,application,ports,adapters,api,cli}`, `tests/`, `docs/`, `examples/`, `architecture/`, `adrs/`, `benchmarks/`.
-2. ADR-0001 (packaging tool), ADR-0002 (ULID ids).
-3. Implement Trace/Span domain + `RecordExecution` + `LocalJSONStore` + JSON export + tests.
-Acceptance: a user can record a trivial agent run and get a JSON trace; capture overhead benchmarked <5%.
+**Phase 2 — Replay Engine.** First actions at kickoff:
+1. `ReplaySession` domain model + `replay(trace_id, mode)` use case.
+2. Reconstructive replay from a stored trace; determinism harness using the
+   existing `FrozenClock`/`SequenceIdGen` plus vendor-mock ports.
+3. ADR-0004 (replay determinism); `agent-recorder replay` CLI; tests + example.
+Acceptance: replay reconstructs a trace's timeline; replay < 200ms on a
+reference trace; determinism test is byte-stable.
 
 ## Guardrails reminder
 - Additive only, no breaking changes, no regressions.
 - Never rebuild SCP memory/trust/retrieval/governance. See [[11-trust-boundaries]].
 - STOP after each phase; wait for approval.
-- Output Understanding → Architecture Impact → Files → Plan → Risks → Validation before implementing.
+- Output Understanding → Architecture Impact → Files → Plan → Risks → Validation
+  before implementing.
 
-## Open questions for the user (if/when Phase 1 starts)
-- Confirm packaging tool preference (default recommendation: **uv**).
-- Confirm default local store (recommendation: **JSON files**, SQLite optional).
+## How to run
+`uv pip install -e ".[dev]"` then `uv run ruff check sdk tests && uv run mypy &&
+uv run pytest`. Demo: `python examples/quickstart.py`.
 
-See also: [[03-current-state]], [[26-active-initiatives]], [[04-roadmap]].
+See also: [[active-context]], [[implementation-status]], [[03-current-state]],
+[[26-active-initiatives]], [[04-roadmap]].

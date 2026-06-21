@@ -1,0 +1,77 @@
+# Implementation Status
+
+_Compressed save-state of what is built vs. pending, with per-phase exit
+criteria. Update this before ending any major feature._
+
+_Last updated: 2026-06-21 — Phase 1 complete (awaiting approval to start Phase 2)._
+
+## Legend
+✅ done · 🟡 in progress · ⏭️ not started (gated)
+
+## Phase 1 — Execution Recording ✅
+Capture complete execution traces to local storage with redaction and export.
+
+**Built:**
+- Pure domain: `Trace`, `Span`, value objects, ULID ids, schema version, errors
+  (immutable, zero-dep). `sdk/agent_recorder/domain/`
+- Ports: `Clock`, `IdGen`, `TraceStore`, `BlobStore`, `Serializer`, `Exporter`,
+  `Redactor`, `ScpMemory/Trust/Query`. `sdk/agent_recorder/ports/`
+- Serialization: domain↔JSON with ns-precise timestamps, deterministic
+  canonical bytes (hash/diff-ready). `serialization/`
+- Redaction (before persistence): field-name + value detectors (email, api_key,
+  …), strategies drop/mask/hash/tokenize, audited `Redaction` records. `redaction/`
+- Adapters: `SystemClock`, `UlidIdGen` (monotonic, thread-safe),
+  `JsonSerializer`, `LocalJSONStore` (atomic writes), `LocalBlobStore`
+  (content-addressed), `JsonExporter`, stub SCP adapters. `adapters/`
+- Application: `Config` + `build_recorder` composition root, capture builders,
+  `Recorder` (RecordExecution; sampling, totals roll-up, fail-safe finalize).
+- Public API: `ar.record / record_fn / configure / get_trace / list_traces /
+  export`; `instrument()` safe no-op (Phase 1+). CLI: `list / show / export`.
+- Tests (56, all green): unit, property (hypothesis), integration, CLI,
+  capture-overhead benchmark. Quality: `ruff` clean, `mypy --strict` clean.
+- Docs: ADR-0001/0002/0003, `architecture/phase-1-overview.md`, README,
+  `examples/quickstart.py`, CI workflow.
+
+**Exit criteria — all met:**
+- [x] Record a trivial agent run → JSON trace on disk.
+- [x] Immutable, schema-versioned Trace/Span; exact JSON round-trip (property-tested).
+- [x] PII redaction runs before persistence; redactions audited.
+- [x] SDK never crashes host (store-failure test passes).
+- [x] Capture overhead < 5% (per-span ≈ 7µs → 0.7% of a 1ms step; gated in CI).
+- [x] CLI list/show/export; example + golden demo run.
+- [x] ruff + mypy(strict) + full pytest green; repo releasable.
+
+## Phase 2 — Replay Engine ⏭️ (next, gated on approval)
+Deterministic reconstruction & playback of a recorded trace.
+**Exit criteria (proposed):** reconstructive replay rebuilds timeline from a
+trace; `ReplaySession` model + `replay(trace_id, mode)` API; determinism harness
+(frozen Clock/IdGen + mocked vendor boundaries); replay < 200ms on reference
+trace; `agent-recorder replay` CLI; tests + ADR + example.
+
+## Phase 3 — Diff Engine ⏭️
+Trace/replay comparison & regression framework.
+**Exit criteria (proposed):** span alignment by (parent_path, kind, name,
+ordinal) + content hash; classify unchanged/modified/added/removed/moved;
+`Diff` model + `diff(a,b)` API; diff < 500ms; golden regression harness.
+
+## Phase 4 — Context Snapshot Engine ⏭️
+**Exit (proposed):** `Snapshot` of prompt/memory-ref/policy/tool-registry/env;
+`SnapshotStore`; `snapshot(scope)` API; tests + ADR.
+
+## Phase 5 — Root Cause Analysis ⏭️
+**Exit (proposed):** failure & decision-path explanation, anomaly hooks,
+`RcaReport` + `rca(trace_id)` API; replay-assisted debugging; tests.
+
+## Phase 6 — Visualization Platform ⏭️
+**Exit (proposed):** TS/React dark-first UI; 8 screens (Trace Explorer, Timeline,
+Replay, Context Inspector, Decision Graph, Diff, RCA, Settings); vitest +
+Playwright; HTTP API over existing use cases.
+
+## Phase 7 — Enterprise ⏭️
+**Exit (proposed):** RBAC, multi-user, retention/erasure, Postgres/S3 adapters,
+encryption-at-rest, compliance exports, audit controls.
+
+## Standing guardrails
+Additive only · no breaking changes · never rebuild SCP · STOP after each phase
+for approval · every feature tested · every significant decision an ADR.
+See [[11-trust-boundaries]], [[04-roadmap]], [[15-testing-strategy]].

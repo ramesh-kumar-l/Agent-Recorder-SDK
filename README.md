@@ -1,1 +1,90 @@
-# Agent-Recorder-SDK
+# Agent Recorder SDK
+
+**OpenTelemetry for AI Cognition** — record, replay, diff and explain *why* AI
+agents do what they do.
+
+Agent Recorder is the observability / replayability / explainability layer for
+AI agents. It is **not** another agent framework, and it does **not** reimplement
+the Semantic Control Plane (SCP) — it integrates with SCP behind explicit ports.
+SCP answers *"what does the system know?"*; Agent Recorder answers *"why did the
+system do that?"*
+
+> Status: **Phase 1 — Execution Recording.** Record complete execution traces to
+> local JSON, redact sensitive data before persistence, and inspect/export via
+> CLI. Replay (Phase 2), Diff (Phase 3), and beyond are on the
+> [roadmap](project-memory-bank/04-roadmap.md).
+
+## Why
+
+You can't debug what you can't replay. Agent Recorder captures every step an
+agent takes — prompts, tool calls, retrievals, decisions, token usage, cost — as
+an immutable, schema-versioned, OpenTelemetry-compatible trace.
+
+## Install
+
+```bash
+uv venv && uv pip install -e ".[dev]"   # from a clone
+```
+
+The SDK has **zero runtime dependencies** (pure stdlib).
+
+## Quickstart
+
+```python
+import agent_recorder as ar
+
+ar.configure(redact=["email"])  # optional; default store is .agent-recorder/
+
+with ar.record("support-agent.run", input={"question": "Where is my order?"}) as trace:
+    with trace.span("llm", name="openai.chat") as llm:
+        llm.set(provider="openai", model="gpt-4o",
+                token_usage={"prompt": 312, "completion": 84})
+    trace.set_output(answer="Your order ships tomorrow.")
+
+print(trace.trace_id)
+```
+
+```bash
+agent-recorder list                # list recorded traces (newest first)
+agent-recorder show <trace_id>     # print a trace as JSON
+agent-recorder export <trace_id>   # export to stdout or --out file
+```
+
+See [`examples/quickstart.py`](examples/quickstart.py) for a fuller demo.
+
+## How it works
+
+```
+record() ── ActiveTrace/ActiveSpan ──▶ Trace/Span (immutable)
+                                          │
+                          Redactor (PII removed before persistence)
+                                          │
+                       TraceStore (LocalJSONStore)  +  Exporter (JSON)
+```
+
+- **Hexagonal architecture**: domain is pure; storage, export, SCP and time are
+  ports with swappable adapters.
+- **Safe by default**: PII/secret redaction runs before anything is written, and
+  the SDK never crashes the host agent — capture failures degrade to warnings.
+- **Deterministic core**: ULID ids and injectable `Clock`/`IdGen` make traces
+  byte-stable under test (foundation for replay & diff).
+
+## Documentation
+
+- Architecture & design: [`project-memory-bank/`](project-memory-bank/)
+  (start at `00-project-vision.md`).
+- Decisions: [`adrs/`](adrs/).
+- Current status & exit criteria:
+  [`project-memory-bank/implementation-status.md`](project-memory-bank/implementation-status.md).
+
+## Development
+
+```bash
+uv run ruff check sdk tests
+uv run mypy
+uv run pytest
+```
+
+## License
+
+MIT — see [LICENSE](LICENSE).

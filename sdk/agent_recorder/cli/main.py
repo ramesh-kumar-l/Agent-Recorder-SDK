@@ -1,0 +1,94 @@
+"""``agent-recorder`` CLI.
+
+Phase 1 commands: ``list``, ``show``, ``export``. Replay/diff land in later
+phases. The CLI reads the local trace store directly; no server required.
+See project-memory-bank/13-api-contracts.md.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from collections.abc import Sequence
+
+from agent_recorder.application.config import Config, build_recorder
+from agent_recorder.application.recorder import Recorder
+from agent_recorder.domain.ids import TraceId
+from agent_recorder.serialization.json_codec import pretty_bytes, trace_to_dict
+
+
+def _recorder(path: str) -> Recorder:
+    return build_recorder(Config(path=path))
+
+
+def _cmd_list(rec: Recorder, _args: argparse.Namespace) -> int:
+    ids = rec.list_ids()
+    if not ids:
+        print("no traces found")
+        return 0
+    for trace_id in ids:
+        trace = rec.get(trace_id)
+        if trace is None:
+            continue
+        print(f"{trace_id}  {trace.status.value:9}  {trace.name}")
+    return 0
+
+
+def _cmd_show(rec: Recorder, args: argparse.Namespace) -> int:
+    trace = rec.get(TraceId(args.trace_id))
+    if trace is None:
+        print(f"trace not found: {args.trace_id}", file=sys.stderr)
+        return 1
+    sys.stdout.buffer.write(pretty_bytes(trace_to_dict(trace)))
+    sys.stdout.write("\n")
+    return 0
+
+
+def _cmd_export(rec: Recorder, args: argparse.Namespace) -> int:
+    data = rec.export_bytes(TraceId(args.trace_id), args.format)
+    if data is None:
+        print(f"trace not found: {args.trace_id}", file=sys.stderr)
+        return 1
+    if args.out:
+        with open(args.out, "wb") as fh:
+            fh.write(data)
+        print(f"wrote {args.out}")
+    else:
+        sys.stdout.buffer.write(data)
+        sys.stdout.write("\n")
+    return 0
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="agent-recorder",
+        description="Record, inspect and export AI agent execution traces.",
+    )
+    parser.add_argument(
+        "--path", default=".agent-recorder", help="trace store directory"
+    )
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    sub.add_parser("list", help="list recorded traces (newest first)")
+
+    show = sub.add_parser("show", help="print a trace as JSON")
+    show.add_argument("trace_id")
+
+    export = sub.add_parser("export", help="export a trace to a file or stdout")
+    export.add_argument("trace_id")
+    export.add_argument("--format", default="json", help="export format")
+    export.add_argument("--out", help="output file (default: stdout)")
+    return parser
+
+
+_COMMANDS = {"list": _cmd_list, "show": _cmd_show, "export": _cmd_export}
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    args = _build_parser().parse_args(argv)
+    rec = _recorder(args.path)
+    return _COMMANDS[args.command](rec, args)
+
+
+if __name__ == "__main__":  # pragma: no cover
+    raise SystemExit(main())

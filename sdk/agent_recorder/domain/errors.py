@@ -1,0 +1,29 @@
+"""Typed error hierarchy.
+
+The SDK never crashes the host agent: capture-path failures are caught and
+degraded to warnings (see api/facade.py). These types let callers and adapters
+distinguish failure modes when they *do* want to handle them explicitly.
+See project-memory-bank/13-api-contracts.md.
+"""
+
+from __future__ import annotations
+
+
+class RecorderError(Exception):
+    """Base class for all Agent Recorder errors."""
+
+
+class ConfigurationError(RecorderError):
+    """Invalid or inconsistent configuration."""
+
+
+class StorageError(RecorderError):
+    """A storage adapter failed to read or write a trace/blob."""
+
+
+class SerializationError(RecorderError):
+    """A trace could not be encoded to or decoded from its wire format."""
+
+
+class RedactionError(RecorderError):
+    """The redaction pipeline failed. Treated as fail-closed for safety."""
