@@ -39,3 +39,9 @@ class DiffError(RecorderError):
     """A diff could not be produced (e.g. one of the source traces is missing).
     Raised by the DiffEngine — diffing is an explicit analysis operation, not on
     the capture hot path, so it surfaces failures."""
+
+
+class RcaError(RecorderError):
+    """A root cause analysis could not be produced (e.g. the source trace is
+    missing). Raised by the RcaEngine — RCA is an explicit analysis operation,
+    not on the capture hot path, so it surfaces failures."""

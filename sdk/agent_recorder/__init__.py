@@ -22,6 +22,7 @@ from agent_recorder.api import (
     diff,
     export,
     get_diff_engine,
+    get_rca_engine,
     get_recorder,
     get_replay_engine,
     get_snapshot,
@@ -30,6 +31,7 @@ from agent_recorder.api import (
     instrument,
     list_snapshots,
     list_traces,
+    rca,
     record,
     record_fn,
     replay,
@@ -38,6 +40,13 @@ from agent_recorder.api import (
     snapshot,
 )
 from agent_recorder.domain.diff import ChangeKind, SpanDiff, TraceDiff
+from agent_recorder.domain.rca import (
+    DecisionStep,
+    Finding,
+    RcaReport,
+    RootCause,
+    Severity,
+)
 from agent_recorder.domain.replay import ReplayMode, ReplaySession, ReplayStep
 from agent_recorder.domain.snapshot import (
     MemoryRef,
@@ -66,6 +75,7 @@ __all__ = [
     "replay",
     "replay_cursor",
     "diff",
+    "rca",
     "snapshot",
     "get_snapshot",
     "list_snapshots",
@@ -73,6 +83,7 @@ __all__ = [
     "get_replay_engine",
     "get_diff_engine",
     "get_snapshot_engine",
+    "get_rca_engine",
     "reset",
     "Trace",
     "SpanKind",
@@ -83,6 +94,11 @@ __all__ = [
     "TraceDiff",
     "SpanDiff",
     "ChangeKind",
+    "RcaReport",
+    "RootCause",
+    "DecisionStep",
+    "Finding",
+    "Severity",
     "Snapshot",
     "SnapshotScope",
     "PromptContext",

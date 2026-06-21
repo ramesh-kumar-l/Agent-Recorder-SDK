@@ -1,8 +1,8 @@
 """``agent-recorder`` CLI.
 
 Commands: ``list``, ``show``, ``export`` (Phase 1), ``replay`` (Phase 2),
-``diff`` (Phase 3) and ``snapshots``/``snapshot`` (Phase 4). The CLI reads the
-local store directly; no server required.
+``diff`` (Phase 3), ``snapshots``/``snapshot`` (Phase 4) and ``rca`` (Phase 5).
+The CLI reads the local store directly; no server required.
 See project-memory-bank/13-api-contracts.md.
 """
 
@@ -15,16 +15,18 @@ from collections.abc import Sequence
 from agent_recorder.application.config import (
     Config,
     build_diff_engine,
+    build_rca_engine,
     build_recorder,
     build_replay_engine,
     build_snapshot_engine,
 )
 from agent_recorder.application.recorder import Recorder
-from agent_recorder.domain.errors import DiffError, ReplayError
+from agent_recorder.domain.errors import DiffError, RcaError, ReplayError
 from agent_recorder.domain.ids import TraceId
 from agent_recorder.domain.replay import ReplayMode
 from agent_recorder.serialization.diff_codec import diff_to_dict
 from agent_recorder.serialization.json_codec import pretty_bytes, trace_to_dict
+from agent_recorder.serialization.rca_codec import rca_to_dict
 from agent_recorder.serialization.replay_codec import replay_to_dict
 from agent_recorder.serialization.snapshot_codec import snapshot_to_dict
 
@@ -95,6 +97,18 @@ def _cmd_diff(_rec: Recorder, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_rca(_rec: Recorder, args: argparse.Namespace) -> int:
+    engine = build_rca_engine(Config(path=args.path))
+    try:
+        report = engine.analyze(TraceId(args.trace_id))
+    except RcaError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    sys.stdout.buffer.write(pretty_bytes(rca_to_dict(report)))
+    sys.stdout.write("\n")
+    return 0
+
+
 def _cmd_snapshots(_rec: Recorder, args: argparse.Namespace) -> int:
     engine = build_snapshot_engine(Config(path=args.path))
     ids = engine.list_ids()
@@ -154,6 +168,9 @@ def _build_parser() -> argparse.ArgumentParser:
     diff.add_argument("left", help="baseline trace id")
     diff.add_argument("right", help="candidate trace id")
 
+    rca = sub.add_parser("rca", help="explain why a trace ended as it did")
+    rca.add_argument("trace_id")
+
     sub.add_parser("snapshots", help="list context snapshots (newest first)")
 
     snapshot = sub.add_parser("snapshot", help="print a context snapshot as JSON")
@@ -167,6 +184,7 @@ _COMMANDS = {
     "export": _cmd_export,
     "replay": _cmd_replay,
     "diff": _cmd_diff,
+    "rca": _cmd_rca,
     "snapshots": _cmd_snapshots,
     "snapshot": _cmd_snapshot_show,
 }

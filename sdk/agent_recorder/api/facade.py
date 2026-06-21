@@ -17,17 +17,20 @@ from agent_recorder.application.builders import ActiveTrace
 from agent_recorder.application.config import (
     Config,
     build_diff_engine,
+    build_rca_engine,
     build_recorder,
     build_replay_engine,
     build_snapshot_engine,
 )
 from agent_recorder.application.diff.engine import DiffEngine
+from agent_recorder.application.rca.engine import RcaEngine
 from agent_recorder.application.recorder import Recorder
 from agent_recorder.application.replay.cursor import ReplayCursor
 from agent_recorder.application.replay.engine import ReplayEngine
 from agent_recorder.application.snapshot.engine import SnapshotEngine
 from agent_recorder.domain.diff import TraceDiff
 from agent_recorder.domain.ids import TraceId
+from agent_recorder.domain.rca import RcaReport
 from agent_recorder.domain.replay import ReplayMode, ReplaySession
 from agent_recorder.domain.snapshot import (
     MemoryRef,
@@ -45,6 +48,7 @@ _recorder: Recorder | None = None
 _replay_engine: ReplayEngine | None = None
 _diff_engine: DiffEngine | None = None
 _snapshot_engine: SnapshotEngine | None = None
+_rca_engine: RcaEngine | None = None
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -55,7 +59,8 @@ def configure(**kwargs: Any) -> None:
     Accepts any field of :class:`Config` (store, path, redact, export, sampling,
     redaction_enabled). Call before recording.
     """
-    global _config, _recorder, _replay_engine, _diff_engine, _snapshot_engine
+    global _config, _recorder, _replay_engine, _diff_engine
+    global _snapshot_engine, _rca_engine
     for key, value in kwargs.items():
         if not hasattr(_config, key):
             raise TypeError(f"unknown configuration option: {key!r}")
@@ -64,6 +69,7 @@ def configure(**kwargs: Any) -> None:
     _replay_engine = None  # rebuilt lazily against the new config
     _diff_engine = None  # rebuilt lazily against the new config
     _snapshot_engine = None  # rebuilt lazily against the new config
+    _rca_engine = None  # rebuilt lazily against the new config
 
 
 def get_recorder() -> Recorder:
@@ -98,14 +104,24 @@ def get_snapshot_engine() -> SnapshotEngine:
     return _snapshot_engine
 
 
+def get_rca_engine() -> RcaEngine:
+    """Return the global RCA engine, building one on first use."""
+    global _rca_engine
+    if _rca_engine is None:
+        _rca_engine = build_rca_engine(_config)
+    return _rca_engine
+
+
 def reset() -> None:
     """Reset configuration and engines to defaults (for tests)."""
-    global _config, _recorder, _replay_engine, _diff_engine, _snapshot_engine
+    global _config, _recorder, _replay_engine, _diff_engine
+    global _snapshot_engine, _rca_engine
     _config = Config()
     _recorder = None
     _replay_engine = None
     _diff_engine = None
     _snapshot_engine = None
+    _rca_engine = None
 
 
 def record(name: str, *, input: dict[str, Any] | None = None, **metadata: Any) -> ActiveTrace:
@@ -174,6 +190,17 @@ def diff(left_trace_id: str, right_trace_id: str) -> TraceDiff:
     ``DiffError`` if either is missing. See project-memory-bank/08-diff-model.md.
     """
     return get_diff_engine().diff(TraceId(left_trace_id), TraceId(right_trace_id))
+
+
+def rca(trace_id: str) -> RcaReport:
+    """Explain why a stored trace ended as it did, as an immutable RcaReport.
+
+    Reconstructs the trace (replay-assisted) and reports the outcome, the
+    decision path, the most likely root cause of any failure, and a list of
+    findings. Raises ``RcaError`` if the trace is missing. See
+    project-memory-bank/05-domain-model.md.
+    """
+    return get_rca_engine().analyze(TraceId(trace_id))
 
 
 def snapshot(

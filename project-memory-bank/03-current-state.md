@@ -1,6 +1,6 @@
 # 03 — Current State
 
-_Last updated: 2026-06-21 — Phase 4 complete._
+_Last updated: 2026-06-21 — Phase 5 complete._
 
 ## Repository
 - Branch: `develop` (main branch: `main`).
@@ -27,17 +27,23 @@ _Last updated: 2026-06-21 — Phase 4 complete._
   `ar.snapshot`/`get_snapshot`/`list_snapshots`, `agent-recorder snapshots`/
   `snapshot <id>` CLI. Prompt/memory-ref/policy/tool-registry/env; references
   only for SCP memory/policy; redaction before persistence. Deterministic +
-  exact round-trip. 105 tests green; ruff + mypy(strict) clean.
-- ✅ Tooling: uv + hatchling, CI workflow. ADR-0001/0002/0003/0004/0005/0006.
+  exact round-trip.
+- ✅ **Phase 5 — Root Cause Analysis: COMPLETE.** `RcaReport` domain, `RcaEngine`
+  (replay-assisted) + finding-rule library, `rca_codec`, `ar.rca(trace_id)`,
+  `agent-recorder rca <trace_id>` CLI. Root cause = earliest failing span;
+  decision path with failure flagged; conservative deterministic anomaly rules.
+  On-demand (no new persistence); deterministic + exact round-trip. 120 tests
+  green; ruff + mypy(strict) clean.
+- ✅ Tooling: uv + hatchling, CI workflow. ADR-0001…0007.
 
 ## What does NOT exist yet
-- ❌ Phase 5 (Root Cause Analysis) and later — not started (gated on approval).
-- ❌ Frontend (Phase 6).
+- ❌ Phase 6 (Visualization Platform / frontend + HTTP API) and later — not
+  started (gated on approval).
 - ❌ Vendor auto-instrumentation (`instrument()` is a no-op) and replay `live`
   mode (`ReplayMode.LIVE` modeled but guarded).
 
 ## Active phase
-**None in progress.** Next candidate: **Phase 5 — Root Cause Analysis**
+**None in progress.** Next candidate: **Phase 6 — Visualization Platform**
 (awaiting explicit user approval per STOP CONDITION). See [[implementation-status]].
 
 ## Decisions made at Phase 1 kickoff (now locked)

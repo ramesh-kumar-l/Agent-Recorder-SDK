@@ -9,12 +9,13 @@ the Semantic Control Plane (SCP) — it integrates with SCP behind explicit port
 SCP answers *"what does the system know?"*; Agent Recorder answers *"why did the
 system do that?"*
 
-> Status: **Phase 4 — Context Snapshot Engine.** Record complete execution traces
-> to local JSON (redacting sensitive data before persistence), deterministically
-> **replay** them step by step, **diff** two runs to spot regressions, and
+> Status: **Phase 5 — Root Cause Analysis.** Record complete execution traces to
+> local JSON (redacting sensitive data before persistence), deterministically
+> **replay** them step by step, **diff** two runs to spot regressions,
 > **snapshot** the agent's context state (prompt / memory-ref / policy / tools /
-> env). Inspect, export, replay, diff and snapshot via the CLI. Root-cause
-> analysis (Phase 5) and beyond are on the
+> env), and **explain** why a run ended as it did (root cause + decision path +
+> findings). Inspect, export, replay, diff, snapshot and analyse via the CLI.
+> The visualization platform (Phase 6) and beyond are on the
 > [roadmap](project-memory-bank/04-roadmap.md).
 
 ## Why
@@ -55,6 +56,7 @@ agent-recorder replay <trace_id>   # deterministic step-by-step replay session
 agent-recorder diff <a> <b>        # diff two traces (baseline vs candidate)
 agent-recorder snapshots           # list captured context snapshots
 agent-recorder snapshot <id>       # print a context snapshot as JSON
+agent-recorder rca <trace_id>      # explain why a trace ended as it did
 ```
 
 Replay in code:
@@ -90,10 +92,22 @@ snap = ar.snapshot(
 print(snap.snapshot_id, [s.value for s in snap.populated_scopes])
 ```
 
+Explain *why* a run ended as it did (root cause + decision path + findings):
+
+```python
+report = ar.rca(trace_id)
+print(report.summary)
+if report.root_cause:
+    print("root cause:", report.root_cause.summary)
+for f in report.findings:
+    print(f.severity.value, f.code, f.summary)
+```
+
 See [`examples/quickstart.py`](examples/quickstart.py),
 [`examples/replay_demo.py`](examples/replay_demo.py),
-[`examples/diff_demo.py`](examples/diff_demo.py) and
-[`examples/snapshot_demo.py`](examples/snapshot_demo.py) for fuller demos.
+[`examples/diff_demo.py`](examples/diff_demo.py),
+[`examples/snapshot_demo.py`](examples/snapshot_demo.py) and
+[`examples/rca_demo.py`](examples/rca_demo.py) for fuller demos.
 
 ## How it works
 

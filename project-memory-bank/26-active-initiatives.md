@@ -18,15 +18,20 @@ _Last updated: 2026-06-21_
   `ar.snapshot`/`get_snapshot`/`list_snapshots`, new `SnapshotStore` port +
   `LocalSnapshotStore`, `agent-recorder snapshots`/`snapshot` CLI. Memory/policy
   references only (trust boundary); redaction before persistence; byte-stable +
-  exact round-trip. 105 tests green; ruff + mypy(strict) clean. ADR-0006.
-  See [[09-storage-model]] and [[11-trust-boundaries]].
+  exact round-trip. ADR-0006. See [[09-storage-model]] and [[11-trust-boundaries]].
+- ✅ **Phase 5 — Root Cause Analysis** — Complete. Explain *why* a trace ended as
+  it did: `RcaReport` (outcome/root-cause/decision-path/findings) + `ar.rca` +
+  `agent-recorder rca` CLI. Replay-assisted (reuses `ReplayEngine`); root cause =
+  earliest failing span; conservative deterministic finding rules; on-demand (no
+  new persistence); byte-stable + exact round-trip. 120 tests green; ruff +
+  mypy(strict) clean. ADR-0007. See [[05-domain-model]] and [[07-replay-model]].
 
 ## Next up (awaiting explicit approval — STOP CONDITION)
-- ⏭️ **Phase 5 — Root Cause Analysis.** Not started. Requires user go-ahead.
-  - First steps: `RcaReport` model (failure summary + decision path +
-    contributing factors), `RcaEngine` over existing trace/replay/diff/snapshot
-    artifacts, `rca(trace_id)` API + CLI, ADR-0007.
-    See [[05-domain-model]] and [[07-replay-model]].
+- ⏭️ **Phase 6 — Visualization Platform.** Not started. Requires user go-ahead.
+  - First steps: a thin read-only HTTP API exposing the existing Python use
+    cases (record/replay/diff/snapshot/rca), then a premium dark-first TS/React
+    UI with 8 screens, tested with vitest + Playwright.
+    See [[14-ui-design-system]] and [[02-system-architecture]].
 
 ## Decisions locked
 - Stack: **Python SDK + TypeScript/React frontend**.
@@ -45,6 +50,9 @@ _Last updated: 2026-06-21_
   values; semantic prompt diff (SCP Query) deferred (ADR-0005).
 - Snapshot capture surfaces typed errors (explicit op, not the fail-safe hot
   path); memory/policy stored as references only; no snapshot latency gate (ADR-0006).
+- RCA root cause is temporal (earliest failing span), not semantic causal
+  inference; performance/cost anomaly rules deferred until a defined budget
+  exists; no separate RCA latency gate (ADR-0007).
 - Vendor auto-instrumentation fragility across openai/anthropic/langgraph churn
   (deferred; `instrument()` and replay `live` mode are guarded).
 - Inline-payload default could bloat large traces — BlobStore offloading ready to

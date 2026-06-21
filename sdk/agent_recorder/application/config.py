@@ -16,6 +16,7 @@ from agent_recorder.adapters.storage.local_snapshot_store import LocalSnapshotSt
 from agent_recorder.adapters.system_clock import SystemClock
 from agent_recorder.adapters.ulid_id_gen import UlidIdGen
 from agent_recorder.application.diff.engine import DiffEngine
+from agent_recorder.application.rca.engine import RcaEngine
 from agent_recorder.application.recorder import Recorder
 from agent_recorder.application.replay.engine import ReplayEngine
 from agent_recorder.application.snapshot.engine import SnapshotEngine
@@ -113,6 +114,23 @@ def build_snapshot_engine(config: Config) -> SnapshotEngine:
         id_gen=UlidIdGen(clock),
         redactor=_build_redactor(config),
         store=LocalSnapshotStore(config.path),
+    )
+
+
+def build_rca_engine(config: Config) -> RcaEngine:
+    """Compose an RcaEngine from a validated Config (the composition root).
+
+    RCA is replay-assisted: it reconstructs the trace through a ReplayEngine over
+    the same store the Recorder writes to. It needs only a clock, an id generator
+    and read access to stored traces — no new persistence.
+    """
+    config.validate()
+    clock = SystemClock()
+    return RcaEngine(
+        clock=clock,
+        id_gen=UlidIdGen(clock),
+        store=LocalJSONStore(config.path),
+        replay_engine=build_replay_engine(config),
     )
 
 

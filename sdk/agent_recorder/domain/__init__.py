@@ -15,6 +15,7 @@ from agent_recorder.domain.diff import (
 from agent_recorder.domain.errors import (
     ConfigurationError,
     DiffError,
+    RcaError,
     RecorderError,
     RedactionError,
     ReplayError,
@@ -22,6 +23,13 @@ from agent_recorder.domain.errors import (
     StorageError,
 )
 from agent_recorder.domain.ids import SpanId, TraceId
+from agent_recorder.domain.rca import (
+    DecisionStep,
+    Finding,
+    RcaReport,
+    RootCause,
+    Severity,
+)
 from agent_recorder.domain.replay import (
     ReplayMode,
     ReplayResult,
@@ -74,6 +82,11 @@ __all__ = [
     "DiffSummary",
     "OutcomeDelta",
     "TraceDiff",
+    "RcaReport",
+    "RootCause",
+    "DecisionStep",
+    "Finding",
+    "Severity",
     "Snapshot",
     "SnapshotScope",
     "PromptContext",
@@ -88,4 +101,5 @@ __all__ = [
     "RedactionError",
     "ReplayError",
     "DiffError",
+    "RcaError",
 ]

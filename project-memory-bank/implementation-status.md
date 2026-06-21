@@ -3,7 +3,7 @@
 _Compressed save-state of what is built vs. pending, with per-phase exit
 criteria. Update this before ending any major feature._
 
-_Last updated: 2026-06-21 — Phase 4 complete (awaiting approval to start Phase 5)._
+_Last updated: 2026-06-21 — Phase 5 complete (awaiting approval to start Phase 6)._
 
 ## Legend
 ✅ done · 🟡 in progress · ⏭️ not started (gated)
@@ -128,11 +128,41 @@ persisted snapshots.
 - Note: snapshot capture surfaces typed errors (explicit op, not the fail-safe
   hot path); no latency gate in scope (ADR-0006).
 
-## Phase 5 — Root Cause Analysis ⏭️ (next, gated on approval)
-**Exit (proposed):** failure & decision-path explanation, anomaly hooks,
-`RcaReport` + `rca(trace_id)` API; replay-assisted debugging; tests.
+## Phase 5 — Root Cause Analysis ✅
+Explain *why* a recorded trace ended as it did (replay-assisted).
 
-## Phase 6 — Visualization Platform ⏭️
+**Built:**
+- Pure domain: `RcaReport`, `RootCause`, `DecisionStep`, `Finding`, `Severity`
+  (immutable, frozen). `domain/rca.py`
+- Use case: `RcaEngine` (`analyze(trace_id)` / `analyze_trace`) — loads a trace,
+  reconstructs it via the Phase 2 `ReplayEngine` (replay-assisted), selects the
+  earliest failing span as root cause, builds the decision path (failure
+  flagged), runs the finding-rule library. `application/rca/engine.py`
+- Anomaly/failure rule library (independent, pure, no invented thresholds):
+  span errors, timeouts, cancellations, empty retrievals, recovered errors,
+  missing output. `application/rca/findings.py`
+- Serialization: `rca_codec` (report↔dict, exact round-trip).
+- Wiring: `build_rca_engine` composition root; `ar.rca(trace_id)` public API;
+  `agent-recorder rca <trace_id>` CLI.
+- Tests (+15, 120 total green): unit (clean/failed outcomes, earliest-failure
+  root cause, timeout/cancel/empty-retrieval/recovered/no-output findings,
+  agent-critical, no-mutation, missing-trace, codec), integration (facade
+  record→rca for failing & clean runs), property determinism harness (byte-stable
+  + exact round-trip). ruff + mypy(strict) clean.
+- Docs: ADR-0007, `architecture/phase-5-overview.md`, `examples/rca_demo.py`.
+
+**Exit criteria — all met:**
+- [x] Failure & decision-path explanation (`RcaReport` with `decision_path` +
+      `root_cause`, failure step flagged).
+- [x] Anomaly detection (conservative deterministic finding rules).
+- [x] `RcaReport` model + `rca(trace_id)` API (and facade + CLI).
+- [x] Replay-assisted debugging (reconstructs via `ReplayEngine`).
+- [x] Deterministic, byte-stable, exact round-trip; never mutates source trace;
+      ruff + mypy(strict) green.
+- Note: root cause is temporal (earliest failing span), not semantic causal
+  inference; performance/cost anomalies deferred until a budget exists (ADR-0007).
+
+## Phase 6 — Visualization Platform ⏭️ (next, gated on approval)
 **Exit (proposed):** TS/React dark-first UI; 8 screens (Trace Explorer, Timeline,
 Replay, Context Inspector, Decision Graph, Diff, RCA, Settings); vitest +
 Playwright; HTTP API over existing use cases.
