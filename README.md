@@ -9,11 +9,11 @@ the Semantic Control Plane (SCP) — it integrates with SCP behind explicit port
 SCP answers *"what does the system know?"*; Agent Recorder answers *"why did the
 system do that?"*
 
-> Status: **Phase 2 — Replay Engine.** Record complete execution traces to local
-> JSON (redacting sensitive data before persistence), then deterministically
-> **replay** them step by step. Inspect, export and replay via the CLI. Diff
-> (Phase 3) and beyond are on the
-> [roadmap](project-memory-bank/04-roadmap.md).
+> Status: **Phase 3 — Diff Engine.** Record complete execution traces to local
+> JSON (redacting sensitive data before persistence), deterministically
+> **replay** them step by step, and **diff** two runs to spot regressions.
+> Inspect, export, replay and diff via the CLI. Context snapshots (Phase 4) and
+> beyond are on the [roadmap](project-memory-bank/04-roadmap.md).
 
 ## Why
 
@@ -50,6 +50,7 @@ agent-recorder list                # list recorded traces (newest first)
 agent-recorder show <trace_id>     # print a trace as JSON
 agent-recorder export <trace_id>   # export to stdout or --out file
 agent-recorder replay <trace_id>   # deterministic step-by-step replay session
+agent-recorder diff <a> <b>        # diff two traces (baseline vs candidate)
 ```
 
 Replay in code:
@@ -60,8 +61,18 @@ while (step := cursor.next()) is not None:
     print(step.index, step.kind.value, step.name, cursor.state()["tokens"]["total"])
 ```
 
-See [`examples/quickstart.py`](examples/quickstart.py) and
-[`examples/replay_demo.py`](examples/replay_demo.py) for fuller demos.
+Diff two runs in code:
+
+```python
+diff = ar.diff(baseline_trace_id, candidate_trace_id)
+print(diff.summary)                   # added/removed/modified/moved/unchanged counts
+for d in diff.changed_spans():
+    print(d.change.value, d.kind.value, d.name, d.field_deltas)
+```
+
+See [`examples/quickstart.py`](examples/quickstart.py),
+[`examples/replay_demo.py`](examples/replay_demo.py) and
+[`examples/diff_demo.py`](examples/diff_demo.py) for fuller demos.
 
 ## How it works
 

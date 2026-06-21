@@ -33,3 +33,9 @@ class ReplayError(RecorderError):
     """A replay could not be produced (e.g. source trace missing or mode
     unsupported). Raised by the ReplayEngine — replay is an explicit analysis
     operation, not on the capture hot path, so it surfaces failures."""
+
+
+class DiffError(RecorderError):
+    """A diff could not be produced (e.g. one of the source traces is missing).
+    Raised by the DiffEngine — diffing is an explicit analysis operation, not on
+    the capture hot path, so it surfaces failures."""

@@ -8,6 +8,7 @@ import pytest
 
 from agent_recorder.adapters.export.json_exporter import JsonExporter
 from agent_recorder.adapters.storage.local_json_store import LocalJSONStore
+from agent_recorder.application.diff.engine import DiffEngine
 from agent_recorder.application.recorder import Recorder
 from agent_recorder.application.replay.engine import ReplayEngine
 from agent_recorder.redaction.default_redactor import DefaultRedactor, NoopRedactor
@@ -53,3 +54,17 @@ def make_replay_engine(path: Path) -> ReplayEngine:
 @pytest.fixture
 def replay_engine(store_path: Path) -> ReplayEngine:
     return make_replay_engine(store_path)
+
+
+def make_diff_engine(path: Path) -> DiffEngine:
+    """Deterministic diff engine over the given store (byte-stable diffs)."""
+    return DiffEngine(
+        clock=FrozenClock(start_ns=1_900_000_000_000_000_000),
+        id_gen=SequenceIdGen(time_ms=3),
+        store=LocalJSONStore(path),
+    )
+
+
+@pytest.fixture
+def diff_engine(store_path: Path) -> DiffEngine:
+    return make_diff_engine(store_path)

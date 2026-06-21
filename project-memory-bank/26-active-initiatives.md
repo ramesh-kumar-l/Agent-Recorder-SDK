@@ -8,13 +8,17 @@ _Last updated: 2026-06-21_
   exports; CLI + example. See [[implementation-status]] and [[active-context]].
 - ✅ **Phase 2 — Replay Engine** — Complete. Deterministic reconstructive replay:
   `ReplaySession` + `ar.replay`/`replay_cursor`, `agent-recorder replay` CLI,
-  byte-stable harness, < 200ms gate. 75 tests green; ruff + mypy(strict) clean.
-  ADR-0004. See [[07-replay-model]].
+  byte-stable harness, < 200ms gate. ADR-0004. See [[07-replay-model]].
+- ✅ **Phase 3 — Diff Engine** — Complete. Deterministic trace diff: `TraceDiff`
+  + `ar.diff`, `agent-recorder diff` CLI, structural alignment + content-hash
+  moves, 5-way classification, golden regression harness, < 500ms gate. 91 tests
+  green; ruff + mypy(strict) clean. ADR-0005. See [[08-diff-model]].
 
 ## Next up (awaiting explicit approval — STOP CONDITION)
-- ⏭️ **Phase 3 — Diff Engine.** Not started. Requires user go-ahead.
-  - First steps: span alignment + classification, `Diff` model + `diff(a, b)`,
-    golden regression harness, `diff` CLI, ADR-0005. See [[08-diff-model]].
+- ⏭️ **Phase 4 — Context Snapshot Engine.** Not started. Requires user go-ahead.
+  - First steps: `Snapshot` model (prompt/memory-ref/policy/tool-registry/env),
+    `SnapshotStore`, `snapshot(scope)` API + CLI, ADR-0006.
+    See [[10-context-model]] and [[09-storage-model]].
 
 ## Decisions locked
 - Stack: **Python SDK + TypeScript/React frontend**.
@@ -26,8 +30,11 @@ _Last updated: 2026-06-21_
 - Capture overhead (<5%): **validated** — per-span ≈ 7µs (0.7% of a 1ms step),
   gated in CI. See [[16-performance-targets]].
 - Replay latency (<200ms): **validated** — 50-span reference trace, gated in CI.
+- Diff latency (<500ms): **validated** — 50-span reference pair, gated in CI.
 - Replay step snapshots are O(N²) memory for very large traces (delta-encoding is
   the documented future lever, ADR-0004).
+- Diff move detection is content-exact and field deltas treat lists as whole
+  values; semantic prompt diff (SCP Query) deferred (ADR-0005).
 - Vendor auto-instrumentation fragility across openai/anthropic/langgraph churn
   (deferred; `instrument()` and replay `live` mode are guarded).
 - Inline-payload default could bloat large traces — BlobStore offloading ready to

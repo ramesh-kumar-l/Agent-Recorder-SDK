@@ -4,8 +4,17 @@ This package has no I/O and no third-party dependencies. Names defined here
 are canonical across the codebase (see project-memory-bank/05-domain-model.md).
 """
 
+from agent_recorder.domain.diff import (
+    ChangeKind,
+    DiffSummary,
+    FieldDelta,
+    OutcomeDelta,
+    SpanDiff,
+    TraceDiff,
+)
 from agent_recorder.domain.errors import (
     ConfigurationError,
+    DiffError,
     RecorderError,
     RedactionError,
     ReplayError,
@@ -50,10 +59,17 @@ __all__ = [
     "ReplayStep",
     "ReplayResult",
     "ReplaySession",
+    "ChangeKind",
+    "FieldDelta",
+    "SpanDiff",
+    "DiffSummary",
+    "OutcomeDelta",
+    "TraceDiff",
     "RecorderError",
     "ConfigurationError",
     "StorageError",
     "SerializationError",
     "RedactionError",
     "ReplayError",
+    "DiffError",
 ]

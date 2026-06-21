@@ -3,7 +3,7 @@
 _Compressed save-state of what is built vs. pending, with per-phase exit
 criteria. Update this before ending any major feature._
 
-_Last updated: 2026-06-21 — Phase 2 complete (awaiting approval to start Phase 3)._
+_Last updated: 2026-06-21 — Phase 3 complete (awaiting approval to start Phase 4)._
 
 ## Legend
 ✅ done · 🟡 in progress · ⏭️ not started (gated)
@@ -66,13 +66,36 @@ Deterministic reconstruction & playback of a recorded trace.
 - [x] Replay never mutates the source trace (property-tested).
 - Note: `live` re-execution modeled but guarded (needs agent code + vendor mocks).
 
-## Phase 3 — Diff Engine ⏭️ (next, gated on approval)
-Trace/replay comparison & regression framework.
-**Exit criteria (proposed):** span alignment by (parent_path, kind, name,
-ordinal) + content hash; classify unchanged/modified/added/removed/moved;
-`Diff` model + `diff(a,b)` API; diff < 500ms; golden regression harness.
+## Phase 3 — Diff Engine ✅
+Trace comparison & regression framework.
 
-## Phase 4 — Context Snapshot Engine ⏭️
+**Built:**
+- Pure domain: `TraceDiff`, `SpanDiff`, `FieldDelta`, `DiffSummary`,
+  `OutcomeDelta`, `ChangeKind` (immutable, frozen). `domain/diff.py`
+- Use case: `DiffEngine` (`diff(left_id, right_id)` / `diff_traces`); structural
+  alignment by `(parent_path, kind, name, ordinal)`, content-hash move detection,
+  flattened field deltas, outcome delta. `application/diff/`
+  (`signature`/`alignment`/`engine`).
+- Serialization: `diff_codec` (diff↔dict, exact round-trip).
+- Wiring: `build_diff_engine` composition root; `ar.diff` public API;
+  `agent-recorder diff <left> <right>` CLI.
+- Tests (+16, 91 total green): unit (5-way classification, field deltas, outcome,
+  no-mutation, codec, missing-trace), integration (record→diff, facade),
+  property-based determinism harness (byte-stable; `diff(a,a)` clean), latency
+  benchmark, golden regression harness (committed baseline + drift detection).
+- Docs: ADR-0005, `architecture/phase-3-overview.md`, `examples/diff_demo.py`.
+
+**Exit criteria — all met:**
+- [x] Span alignment by (parent_path, kind, name, ordinal) + content hash.
+- [x] Classify each span unchanged/modified/added/removed/moved.
+- [x] `TraceDiff` model + `diff(a, b)` API (and facade + CLI).
+- [x] Diff < 500ms on a 50-span reference pair (gated benchmark).
+- [x] Golden regression harness (baseline fixture; detects drift).
+- [x] Deterministic, byte-stable; never mutates sources; ruff + mypy(strict) green.
+- Note: prompt/text *semantic* similarity (SCP Query port) deferred; literal
+  structural diff only — never reimplements retrieval.
+
+## Phase 4 — Context Snapshot Engine ⏭️ (next, gated on approval)
 **Exit (proposed):** `Snapshot` of prompt/memory-ref/policy/tool-registry/env;
 `SnapshotStore`; `snapshot(scope)` API; tests + ADR.
 

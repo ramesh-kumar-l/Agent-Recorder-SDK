@@ -16,12 +16,15 @@ from typing import Any, TypeVar
 from agent_recorder.application.builders import ActiveTrace
 from agent_recorder.application.config import (
     Config,
+    build_diff_engine,
     build_recorder,
     build_replay_engine,
 )
+from agent_recorder.application.diff.engine import DiffEngine
 from agent_recorder.application.recorder import Recorder
 from agent_recorder.application.replay.cursor import ReplayCursor
 from agent_recorder.application.replay.engine import ReplayEngine
+from agent_recorder.domain.diff import TraceDiff
 from agent_recorder.domain.ids import TraceId
 from agent_recorder.domain.replay import ReplayMode, ReplaySession
 from agent_recorder.domain.trace import Trace
@@ -31,6 +34,7 @@ _log = logging.getLogger("agent_recorder")
 _config = Config()
 _recorder: Recorder | None = None
 _replay_engine: ReplayEngine | None = None
+_diff_engine: DiffEngine | None = None
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -41,13 +45,14 @@ def configure(**kwargs: Any) -> None:
     Accepts any field of :class:`Config` (store, path, redact, export, sampling,
     redaction_enabled). Call before recording.
     """
-    global _config, _recorder, _replay_engine
+    global _config, _recorder, _replay_engine, _diff_engine
     for key, value in kwargs.items():
         if not hasattr(_config, key):
             raise TypeError(f"unknown configuration option: {key!r}")
         setattr(_config, key, value)
     _recorder = build_recorder(_config)
     _replay_engine = None  # rebuilt lazily against the new config
+    _diff_engine = None  # rebuilt lazily against the new config
 
 
 def get_recorder() -> Recorder:
@@ -66,12 +71,21 @@ def get_replay_engine() -> ReplayEngine:
     return _replay_engine
 
 
+def get_diff_engine() -> DiffEngine:
+    """Return the global diff engine, building one on first use."""
+    global _diff_engine
+    if _diff_engine is None:
+        _diff_engine = build_diff_engine(_config)
+    return _diff_engine
+
+
 def reset() -> None:
-    """Reset configuration, recorder and replay engine to defaults (for tests)."""
-    global _config, _recorder, _replay_engine
+    """Reset configuration and engines to defaults (for tests)."""
+    global _config, _recorder, _replay_engine, _diff_engine
     _config = Config()
     _recorder = None
     _replay_engine = None
+    _diff_engine = None
 
 
 def record(name: str, *, input: dict[str, Any] | None = None, **metadata: Any) -> ActiveTrace:
@@ -131,6 +145,15 @@ def replay_cursor(
 ) -> ReplayCursor:
     """Replay a trace and return a step-through cursor (next/prev/goto/state)."""
     return ReplayCursor(replay(trace_id, mode))
+
+
+def diff(left_trace_id: str, right_trace_id: str) -> TraceDiff:
+    """Diff two stored traces, returning an immutable TraceDiff.
+
+    The left trace is the baseline, the right the candidate. Raises
+    ``DiffError`` if either is missing. See project-memory-bank/08-diff-model.md.
+    """
+    return get_diff_engine().diff(TraceId(left_trace_id), TraceId(right_trace_id))
 
 
 def get_trace(trace_id: str) -> Trace | None:

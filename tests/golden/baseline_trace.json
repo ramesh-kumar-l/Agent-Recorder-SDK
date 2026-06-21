@@ -1,0 +1,73 @@
+{
+  "schema_version": "1.0",
+  "trace_id": "GOLDEN-BASELINE",
+  "name": "support-agent.run",
+  "started_at": "2023-11-14T22:13:20.000000000Z",
+  "ended_at": "2023-11-14T22:13:20.900000000Z",
+  "status": "ok",
+  "input": {},
+  "output": {
+    "answer": "ships tomorrow"
+  },
+  "metadata": {},
+  "attributes": {},
+  "spans": [
+    {
+      "span_id": "AAA",
+      "parent_span_id": null,
+      "kind": "agent",
+      "name": "orchestrator",
+      "started_at": "2023-11-14T22:13:20.000000000Z",
+      "ended_at": "2023-11-14T22:13:20.900000000Z",
+      "status": "ok",
+      "attributes": {},
+      "events": [],
+      "error": null
+    },
+    {
+      "span_id": "BBB",
+      "parent_span_id": "AAA",
+      "kind": "llm",
+      "name": "openai.chat",
+      "started_at": "2023-11-14T22:13:20.100000000Z",
+      "ended_at": "2023-11-14T22:13:20.400000000Z",
+      "status": "ok",
+      "attributes": {
+        "model": "gpt-4o",
+        "params": {
+          "temperature": 0.2
+        }
+      },
+      "events": [],
+      "error": null
+    },
+    {
+      "span_id": "CCC",
+      "parent_span_id": "AAA",
+      "kind": "tool",
+      "name": "search",
+      "started_at": "2023-11-14T22:13:20.500000000Z",
+      "ended_at": "2023-11-14T22:13:20.700000000Z",
+      "status": "ok",
+      "attributes": {
+        "query": "orders"
+      },
+      "events": [],
+      "error": null
+    }
+  ],
+  "redactions": [],
+  "totals": {
+    "tokens": {
+      "prompt": 0,
+      "completion": 0,
+      "total": 0
+    },
+    "cost": {
+      "amount": 0.0,
+      "currency": "USD",
+      "source": "unknown"
+    },
+    "duration_ms": 0.0
+  }
+}

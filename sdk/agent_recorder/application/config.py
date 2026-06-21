@@ -14,6 +14,7 @@ from agent_recorder.adapters.export.json_exporter import JsonExporter
 from agent_recorder.adapters.storage.local_json_store import LocalJSONStore
 from agent_recorder.adapters.system_clock import SystemClock
 from agent_recorder.adapters.ulid_id_gen import UlidIdGen
+from agent_recorder.application.diff.engine import DiffEngine
 from agent_recorder.application.recorder import Recorder
 from agent_recorder.application.replay.engine import ReplayEngine
 from agent_recorder.domain.errors import ConfigurationError
@@ -76,6 +77,21 @@ def build_replay_engine(config: Config) -> ReplayEngine:
     config.validate()
     clock = SystemClock()
     return ReplayEngine(
+        clock=clock,
+        id_gen=UlidIdGen(clock),
+        store=LocalJSONStore(config.path),
+    )
+
+
+def build_diff_engine(config: Config) -> DiffEngine:
+    """Compose a DiffEngine from a validated Config (the composition root).
+
+    Reads the same trace store the Recorder writes to; diffing needs only a
+    clock, an id generator and read access to stored traces.
+    """
+    config.validate()
+    clock = SystemClock()
+    return DiffEngine(
         clock=clock,
         id_gen=UlidIdGen(clock),
         store=LocalJSONStore(config.path),

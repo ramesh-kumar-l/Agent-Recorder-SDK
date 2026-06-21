@@ -1,6 +1,6 @@
 # 03 — Current State
 
-_Last updated: 2026-06-21 — Phase 2 complete._
+_Last updated: 2026-06-21 — Phase 3 complete._
 
 ## Repository
 - Branch: `develop` (main branch: `main`).
@@ -17,19 +17,23 @@ _Last updated: 2026-06-21 — Phase 2 complete._
   Recorder, public API + CLI.
 - ✅ **Phase 2 — Replay Engine: COMPLETE.** `ReplaySession` domain, `ReplayEngine`
   + reducer/timeline/cursor, `replay_codec`, `ar.replay`/`replay_cursor`,
-  `agent-recorder replay` CLI. Deterministic + < 200ms. 75 tests green; ruff +
+  `agent-recorder replay` CLI. Deterministic + < 200ms.
+- ✅ **Phase 3 — Diff Engine: COMPLETE.** `TraceDiff` domain, `DiffEngine` +
+  signature/alignment, `diff_codec`, `ar.diff`, `agent-recorder diff` CLI.
+  Structural alignment + content-hash moves, 5-way classification, golden
+  regression harness. Deterministic + < 500ms. 91 tests green; ruff +
   mypy(strict) clean.
-- ✅ Tooling: uv + hatchling, CI workflow. ADR-0001/0002/0003/0004.
+- ✅ Tooling: uv + hatchling, CI workflow. ADR-0001/0002/0003/0004/0005.
 
 ## What does NOT exist yet
-- ❌ Phase 3 (Diff) and later — not started (gated on approval).
+- ❌ Phase 4 (Context Snapshot) and later — not started (gated on approval).
 - ❌ Frontend (Phase 6).
 - ❌ Vendor auto-instrumentation (`instrument()` is a no-op) and replay `live`
   mode (`ReplayMode.LIVE` modeled but guarded).
 
 ## Active phase
-**None in progress.** Next candidate: **Phase 3 — Diff Engine** (awaiting
-explicit user approval per STOP CONDITION). See [[implementation-status]].
+**None in progress.** Next candidate: **Phase 4 — Context Snapshot Engine**
+(awaiting explicit user approval per STOP CONDITION). See [[implementation-status]].
 
 ## Decisions made at Phase 1 kickoff (now locked)
 - Packaging: **uv + hatchling**, zero runtime deps — ADR-0001.

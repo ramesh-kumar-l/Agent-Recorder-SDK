@@ -2,7 +2,9 @@
 
 from agent_recorder.api.facade import (
     configure,
+    diff,
     export,
+    get_diff_engine,
     get_recorder,
     get_replay_engine,
     get_trace,
@@ -25,7 +27,9 @@ __all__ = [
     "export",
     "replay",
     "replay_cursor",
+    "diff",
     "get_recorder",
     "get_replay_engine",
+    "get_diff_engine",
     "reset",
 ]

@@ -1,8 +1,8 @@
 """``agent-recorder`` CLI.
 
-Commands: ``list``, ``show``, ``export`` (Phase 1) and ``replay`` (Phase 2).
-Diff lands in a later phase. The CLI reads the local trace store directly; no
-server required. See project-memory-bank/13-api-contracts.md.
+Commands: ``list``, ``show``, ``export`` (Phase 1), ``replay`` (Phase 2) and
+``diff`` (Phase 3). The CLI reads the local trace store directly; no server
+required. See project-memory-bank/13-api-contracts.md.
 """
 
 from __future__ import annotations
@@ -13,13 +13,15 @@ from collections.abc import Sequence
 
 from agent_recorder.application.config import (
     Config,
+    build_diff_engine,
     build_recorder,
     build_replay_engine,
 )
 from agent_recorder.application.recorder import Recorder
-from agent_recorder.domain.errors import ReplayError
+from agent_recorder.domain.errors import DiffError, ReplayError
 from agent_recorder.domain.ids import TraceId
 from agent_recorder.domain.replay import ReplayMode
+from agent_recorder.serialization.diff_codec import diff_to_dict
 from agent_recorder.serialization.json_codec import pretty_bytes, trace_to_dict
 from agent_recorder.serialization.replay_codec import replay_to_dict
 
@@ -78,6 +80,18 @@ def _cmd_replay(_rec: Recorder, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_diff(_rec: Recorder, args: argparse.Namespace) -> int:
+    engine = build_diff_engine(Config(path=args.path))
+    try:
+        result = engine.diff(TraceId(args.left), TraceId(args.right))
+    except DiffError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    sys.stdout.buffer.write(pretty_bytes(diff_to_dict(result)))
+    sys.stdout.write("\n")
+    return 0
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agent-recorder",
@@ -106,6 +120,10 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=[m.value for m in ReplayMode],
         help="replay mode (default: reconstructive)",
     )
+
+    diff = sub.add_parser("diff", help="diff two traces (baseline vs candidate)")
+    diff.add_argument("left", help="baseline trace id")
+    diff.add_argument("right", help="candidate trace id")
     return parser
 
 
@@ -114,6 +132,7 @@ _COMMANDS = {
     "show": _cmd_show,
     "export": _cmd_export,
     "replay": _cmd_replay,
+    "diff": _cmd_diff,
 }
 
 

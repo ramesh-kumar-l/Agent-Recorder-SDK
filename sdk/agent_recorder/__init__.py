@@ -19,7 +19,9 @@ from __future__ import annotations
 
 from agent_recorder.api import (
     configure,
+    diff,
     export,
+    get_diff_engine,
     get_recorder,
     get_replay_engine,
     get_trace,
@@ -31,6 +33,7 @@ from agent_recorder.api import (
     replay_cursor,
     reset,
 )
+from agent_recorder.domain.diff import ChangeKind, SpanDiff, TraceDiff
 from agent_recorder.domain.replay import ReplayMode, ReplaySession, ReplayStep
 from agent_recorder.domain.span import SpanKind
 from agent_recorder.domain.trace import Trace
@@ -49,8 +52,10 @@ __all__ = [
     "export",
     "replay",
     "replay_cursor",
+    "diff",
     "get_recorder",
     "get_replay_engine",
+    "get_diff_engine",
     "reset",
     "Trace",
     "SpanKind",
@@ -58,4 +63,7 @@ __all__ = [
     "ReplayMode",
     "ReplaySession",
     "ReplayStep",
+    "TraceDiff",
+    "SpanDiff",
+    "ChangeKind",
 ]
