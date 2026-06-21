@@ -1,8 +1,9 @@
 """``agent-recorder`` CLI.
 
-Commands: ``list``, ``show``, ``export`` (Phase 1), ``replay`` (Phase 2) and
-``diff`` (Phase 3). The CLI reads the local trace store directly; no server
-required. See project-memory-bank/13-api-contracts.md.
+Commands: ``list``, ``show``, ``export`` (Phase 1), ``replay`` (Phase 2),
+``diff`` (Phase 3) and ``snapshots``/``snapshot`` (Phase 4). The CLI reads the
+local store directly; no server required.
+See project-memory-bank/13-api-contracts.md.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from agent_recorder.application.config import (
     build_diff_engine,
     build_recorder,
     build_replay_engine,
+    build_snapshot_engine,
 )
 from agent_recorder.application.recorder import Recorder
 from agent_recorder.domain.errors import DiffError, ReplayError
@@ -24,6 +26,7 @@ from agent_recorder.domain.replay import ReplayMode
 from agent_recorder.serialization.diff_codec import diff_to_dict
 from agent_recorder.serialization.json_codec import pretty_bytes, trace_to_dict
 from agent_recorder.serialization.replay_codec import replay_to_dict
+from agent_recorder.serialization.snapshot_codec import snapshot_to_dict
 
 
 def _recorder(path: str) -> Recorder:
@@ -92,6 +95,32 @@ def _cmd_diff(_rec: Recorder, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_snapshots(_rec: Recorder, args: argparse.Namespace) -> int:
+    engine = build_snapshot_engine(Config(path=args.path))
+    ids = engine.list_ids()
+    if not ids:
+        print("no snapshots found")
+        return 0
+    for snapshot_id in ids:
+        snap = engine.get(snapshot_id)
+        if snap is None:
+            continue
+        scopes = ",".join(s.value for s in snap.populated_scopes) or "-"
+        print(f"{snapshot_id}  {snap.scope:24}  [{scopes}]")
+    return 0
+
+
+def _cmd_snapshot_show(_rec: Recorder, args: argparse.Namespace) -> int:
+    engine = build_snapshot_engine(Config(path=args.path))
+    snap = engine.get(TraceId(args.snapshot_id))
+    if snap is None:
+        print(f"snapshot not found: {args.snapshot_id}", file=sys.stderr)
+        return 1
+    sys.stdout.buffer.write(pretty_bytes(snapshot_to_dict(snap)))
+    sys.stdout.write("\n")
+    return 0
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agent-recorder",
@@ -124,6 +153,11 @@ def _build_parser() -> argparse.ArgumentParser:
     diff = sub.add_parser("diff", help="diff two traces (baseline vs candidate)")
     diff.add_argument("left", help="baseline trace id")
     diff.add_argument("right", help="candidate trace id")
+
+    sub.add_parser("snapshots", help="list context snapshots (newest first)")
+
+    snapshot = sub.add_parser("snapshot", help="print a context snapshot as JSON")
+    snapshot.add_argument("snapshot_id")
     return parser
 
 
@@ -133,6 +167,8 @@ _COMMANDS = {
     "export": _cmd_export,
     "replay": _cmd_replay,
     "diff": _cmd_diff,
+    "snapshots": _cmd_snapshots,
+    "snapshot": _cmd_snapshot_show,
 }
 
 

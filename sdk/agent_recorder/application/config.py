@@ -12,11 +12,13 @@ from dataclasses import dataclass, field
 
 from agent_recorder.adapters.export.json_exporter import JsonExporter
 from agent_recorder.adapters.storage.local_json_store import LocalJSONStore
+from agent_recorder.adapters.storage.local_snapshot_store import LocalSnapshotStore
 from agent_recorder.adapters.system_clock import SystemClock
 from agent_recorder.adapters.ulid_id_gen import UlidIdGen
 from agent_recorder.application.diff.engine import DiffEngine
 from agent_recorder.application.recorder import Recorder
 from agent_recorder.application.replay.engine import ReplayEngine
+from agent_recorder.application.snapshot.engine import SnapshotEngine
 from agent_recorder.domain.errors import ConfigurationError
 from agent_recorder.ports.exporter import Exporter
 from agent_recorder.ports.redactor import Redactor
@@ -95,6 +97,22 @@ def build_diff_engine(config: Config) -> DiffEngine:
         clock=clock,
         id_gen=UlidIdGen(clock),
         store=LocalJSONStore(config.path),
+    )
+
+
+def build_snapshot_engine(config: Config) -> SnapshotEngine:
+    """Compose a SnapshotEngine from a validated Config (the composition root).
+
+    Snapshots are redacted before persistence (same redactor as the Recorder)
+    and written to a sibling ``snapshots/`` directory in the same store root.
+    """
+    config.validate()
+    clock = SystemClock()
+    return SnapshotEngine(
+        clock=clock,
+        id_gen=UlidIdGen(clock),
+        redactor=_build_redactor(config),
+        store=LocalSnapshotStore(config.path),
     )
 
 

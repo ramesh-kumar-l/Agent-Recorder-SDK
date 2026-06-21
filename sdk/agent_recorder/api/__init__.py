@@ -7,14 +7,18 @@ from agent_recorder.api.facade import (
     get_diff_engine,
     get_recorder,
     get_replay_engine,
+    get_snapshot,
+    get_snapshot_engine,
     get_trace,
     instrument,
+    list_snapshots,
     list_traces,
     record,
     record_fn,
     replay,
     replay_cursor,
     reset,
+    snapshot,
 )
 
 __all__ = [
@@ -28,8 +32,12 @@ __all__ = [
     "replay",
     "replay_cursor",
     "diff",
+    "snapshot",
+    "get_snapshot",
+    "list_snapshots",
     "get_recorder",
     "get_replay_engine",
     "get_diff_engine",
+    "get_snapshot_engine",
     "reset",
 ]

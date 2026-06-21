@@ -3,7 +3,7 @@
 _Compressed save-state of what is built vs. pending, with per-phase exit
 criteria. Update this before ending any major feature._
 
-_Last updated: 2026-06-21 — Phase 3 complete (awaiting approval to start Phase 4)._
+_Last updated: 2026-06-21 — Phase 4 complete (awaiting approval to start Phase 5)._
 
 ## Legend
 ✅ done · 🟡 in progress · ⏭️ not started (gated)
@@ -95,11 +95,40 @@ Trace comparison & regression framework.
 - Note: prompt/text *semantic* similarity (SCP Query port) deferred; literal
   structural diff only — never reimplements retrieval.
 
-## Phase 4 — Context Snapshot Engine ⏭️ (next, gated on approval)
-**Exit (proposed):** `Snapshot` of prompt/memory-ref/policy/tool-registry/env;
-`SnapshotStore`; `snapshot(scope)` API; tests + ADR.
+## Phase 4 — Context Snapshot Engine ✅
+Capture the agent's context state (*what the agent saw*) as immutable, redacted,
+persisted snapshots.
 
-## Phase 5 — Root Cause Analysis ⏭️
+**Built:**
+- Pure domain: `Snapshot`, `SnapshotScope`, `PromptContext`, `PromptMessage`,
+  `MemoryRef`, `PolicyRef`, `ToolSpec` (immutable, frozen). `domain/snapshot.py`
+- New driven port: `SnapshotStore` + `LocalSnapshotStore` adapter (atomic JSON,
+  one file per snapshot under `<root>/snapshots/`, ULID newest-first).
+  `ports/snapshot_store.py`, `adapters/storage/local_snapshot_store.py`
+- Use case: `SnapshotEngine` (`capture(scope, prompt/memory_refs/policy/tools/
+  env/trace_id)`; redact-before-persist; memory/policy stored as references
+  only). `application/snapshot/engine.py`
+- Serialization: `snapshot_codec` (snapshot↔dict, exact round-trip).
+- Wiring: `build_snapshot_engine` composition root; `ar.snapshot` /
+  `ar.get_snapshot` / `ar.list_snapshots` public API; `agent-recorder snapshots`
+  (list) + `agent-recorder snapshot <id>` (show) CLI.
+- Tests (+14, 105 total green): unit (5-scope capture, populated_scopes,
+  reference-only memory/policy, prompt+env PII redaction, codec round-trip,
+  store list/delete, missing-get, no-mutation), integration (facade round-trip +
+  redaction), property-based determinism harness (byte-stable + exact round-trip).
+- Docs: ADR-0006, `architecture/phase-4-overview.md`, `examples/snapshot_demo.py`.
+
+**Exit criteria — all met:**
+- [x] `Snapshot` of prompt / memory-ref / policy / tool-registry / env.
+- [x] `SnapshotStore` port + local adapter (atomic, newest-first).
+- [x] `snapshot(scope)` API (and `get_snapshot`/`list_snapshots` + CLI).
+- [x] PII redacted before persistence; redactions audited.
+- [x] Memory & policy stored as references only (trust boundary honoured).
+- [x] Deterministic, byte-stable, exact round-trip; ruff + mypy(strict) green.
+- Note: snapshot capture surfaces typed errors (explicit op, not the fail-safe
+  hot path); no latency gate in scope (ADR-0006).
+
+## Phase 5 — Root Cause Analysis ⏭️ (next, gated on approval)
 **Exit (proposed):** failure & decision-path explanation, anomaly hooks,
 `RcaReport` + `rca(trace_id)` API; replay-assisted debugging; tests.
 

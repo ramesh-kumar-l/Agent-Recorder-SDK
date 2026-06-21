@@ -8,9 +8,12 @@ import pytest
 
 from agent_recorder.adapters.export.json_exporter import JsonExporter
 from agent_recorder.adapters.storage.local_json_store import LocalJSONStore
+from agent_recorder.adapters.storage.local_snapshot_store import LocalSnapshotStore
 from agent_recorder.application.diff.engine import DiffEngine
 from agent_recorder.application.recorder import Recorder
 from agent_recorder.application.replay.engine import ReplayEngine
+from agent_recorder.application.snapshot.engine import SnapshotEngine
+from agent_recorder.ports.redactor import Redactor
 from agent_recorder.redaction.default_redactor import DefaultRedactor, NoopRedactor
 from agent_recorder.testing import FrozenClock, SequenceIdGen
 
@@ -68,3 +71,20 @@ def make_diff_engine(path: Path) -> DiffEngine:
 @pytest.fixture
 def diff_engine(store_path: Path) -> DiffEngine:
     return make_diff_engine(store_path)
+
+
+def make_snapshot_engine(
+    path: Path, *, redactor: Redactor | None = None
+) -> SnapshotEngine:
+    """Deterministic snapshot engine over the given store (byte-stable snapshots)."""
+    return SnapshotEngine(
+        clock=FrozenClock(start_ns=2_000_000_000_000_000_000),
+        id_gen=SequenceIdGen(time_ms=4),
+        redactor=redactor or NoopRedactor(),
+        store=LocalSnapshotStore(path),
+    )
+
+
+@pytest.fixture
+def snapshot_engine(store_path: Path) -> SnapshotEngine:
+    return make_snapshot_engine(store_path)

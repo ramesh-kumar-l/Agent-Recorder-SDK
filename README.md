@@ -9,11 +9,13 @@ the Semantic Control Plane (SCP) — it integrates with SCP behind explicit port
 SCP answers *"what does the system know?"*; Agent Recorder answers *"why did the
 system do that?"*
 
-> Status: **Phase 3 — Diff Engine.** Record complete execution traces to local
-> JSON (redacting sensitive data before persistence), deterministically
-> **replay** them step by step, and **diff** two runs to spot regressions.
-> Inspect, export, replay and diff via the CLI. Context snapshots (Phase 4) and
-> beyond are on the [roadmap](project-memory-bank/04-roadmap.md).
+> Status: **Phase 4 — Context Snapshot Engine.** Record complete execution traces
+> to local JSON (redacting sensitive data before persistence), deterministically
+> **replay** them step by step, **diff** two runs to spot regressions, and
+> **snapshot** the agent's context state (prompt / memory-ref / policy / tools /
+> env). Inspect, export, replay, diff and snapshot via the CLI. Root-cause
+> analysis (Phase 5) and beyond are on the
+> [roadmap](project-memory-bank/04-roadmap.md).
 
 ## Why
 
@@ -51,6 +53,8 @@ agent-recorder show <trace_id>     # print a trace as JSON
 agent-recorder export <trace_id>   # export to stdout or --out file
 agent-recorder replay <trace_id>   # deterministic step-by-step replay session
 agent-recorder diff <a> <b>        # diff two traces (baseline vs candidate)
+agent-recorder snapshots           # list captured context snapshots
+agent-recorder snapshot <id>       # print a context snapshot as JSON
 ```
 
 Replay in code:
@@ -70,9 +74,26 @@ for d in diff.changed_spans():
     print(d.change.value, d.kind.value, d.name, d.field_deltas)
 ```
 
+Capture the agent's context state (memory and policy are stored as **references
+only** — never SCP content; PII is redacted before persistence):
+
+```python
+from agent_recorder import PromptContext, PromptMessage, MemoryRef, ToolSpec
+
+snap = ar.snapshot(
+    "support-agent.run",
+    prompt=PromptContext(messages=(PromptMessage("user", "Where is my order?"),)),
+    memory_refs=[MemoryRef("policy-faq", "v12")],
+    tools=[ToolSpec("order_lookup", version="1.0")],
+    env={"model": "gpt-4o", "temperature": 0.2},
+)
+print(snap.snapshot_id, [s.value for s in snap.populated_scopes])
+```
+
 See [`examples/quickstart.py`](examples/quickstart.py),
-[`examples/replay_demo.py`](examples/replay_demo.py) and
-[`examples/diff_demo.py`](examples/diff_demo.py) for fuller demos.
+[`examples/replay_demo.py`](examples/replay_demo.py),
+[`examples/diff_demo.py`](examples/diff_demo.py) and
+[`examples/snapshot_demo.py`](examples/snapshot_demo.py) for fuller demos.
 
 ## How it works
 

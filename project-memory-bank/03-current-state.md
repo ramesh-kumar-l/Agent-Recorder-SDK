@@ -1,6 +1,6 @@
 # 03 — Current State
 
-_Last updated: 2026-06-21 — Phase 3 complete._
+_Last updated: 2026-06-21 — Phase 4 complete._
 
 ## Repository
 - Branch: `develop` (main branch: `main`).
@@ -21,18 +21,23 @@ _Last updated: 2026-06-21 — Phase 3 complete._
 - ✅ **Phase 3 — Diff Engine: COMPLETE.** `TraceDiff` domain, `DiffEngine` +
   signature/alignment, `diff_codec`, `ar.diff`, `agent-recorder diff` CLI.
   Structural alignment + content-hash moves, 5-way classification, golden
-  regression harness. Deterministic + < 500ms. 91 tests green; ruff +
-  mypy(strict) clean.
-- ✅ Tooling: uv + hatchling, CI workflow. ADR-0001/0002/0003/0004/0005.
+  regression harness. Deterministic + < 500ms.
+- ✅ **Phase 4 — Context Snapshot Engine: COMPLETE.** `Snapshot` domain,
+  `SnapshotEngine`, `SnapshotStore` port + `LocalSnapshotStore`, `snapshot_codec`,
+  `ar.snapshot`/`get_snapshot`/`list_snapshots`, `agent-recorder snapshots`/
+  `snapshot <id>` CLI. Prompt/memory-ref/policy/tool-registry/env; references
+  only for SCP memory/policy; redaction before persistence. Deterministic +
+  exact round-trip. 105 tests green; ruff + mypy(strict) clean.
+- ✅ Tooling: uv + hatchling, CI workflow. ADR-0001/0002/0003/0004/0005/0006.
 
 ## What does NOT exist yet
-- ❌ Phase 4 (Context Snapshot) and later — not started (gated on approval).
+- ❌ Phase 5 (Root Cause Analysis) and later — not started (gated on approval).
 - ❌ Frontend (Phase 6).
 - ❌ Vendor auto-instrumentation (`instrument()` is a no-op) and replay `live`
   mode (`ReplayMode.LIVE` modeled but guarded).
 
 ## Active phase
-**None in progress.** Next candidate: **Phase 4 — Context Snapshot Engine**
+**None in progress.** Next candidate: **Phase 5 — Root Cause Analysis**
 (awaiting explicit user approval per STOP CONDITION). See [[implementation-status]].
 
 ## Decisions made at Phase 1 kickoff (now locked)

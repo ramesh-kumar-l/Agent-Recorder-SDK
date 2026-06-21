@@ -24,17 +24,30 @@ from agent_recorder.api import (
     get_diff_engine,
     get_recorder,
     get_replay_engine,
+    get_snapshot,
+    get_snapshot_engine,
     get_trace,
     instrument,
+    list_snapshots,
     list_traces,
     record,
     record_fn,
     replay,
     replay_cursor,
     reset,
+    snapshot,
 )
 from agent_recorder.domain.diff import ChangeKind, SpanDiff, TraceDiff
 from agent_recorder.domain.replay import ReplayMode, ReplaySession, ReplayStep
+from agent_recorder.domain.snapshot import (
+    MemoryRef,
+    PolicyRef,
+    PromptContext,
+    PromptMessage,
+    Snapshot,
+    SnapshotScope,
+    ToolSpec,
+)
 from agent_recorder.domain.span import SpanKind
 from agent_recorder.domain.trace import Trace
 from agent_recorder.domain.value_objects import Status
@@ -53,9 +66,13 @@ __all__ = [
     "replay",
     "replay_cursor",
     "diff",
+    "snapshot",
+    "get_snapshot",
+    "list_snapshots",
     "get_recorder",
     "get_replay_engine",
     "get_diff_engine",
+    "get_snapshot_engine",
     "reset",
     "Trace",
     "SpanKind",
@@ -66,4 +83,11 @@ __all__ = [
     "TraceDiff",
     "SpanDiff",
     "ChangeKind",
+    "Snapshot",
+    "SnapshotScope",
+    "PromptContext",
+    "PromptMessage",
+    "MemoryRef",
+    "PolicyRef",
+    "ToolSpec",
 ]

@@ -29,6 +29,15 @@ from agent_recorder.domain.replay import (
     ReplayStep,
 )
 from agent_recorder.domain.schema import SCHEMA_VERSION
+from agent_recorder.domain.snapshot import (
+    MemoryRef,
+    PolicyRef,
+    PromptContext,
+    PromptMessage,
+    Snapshot,
+    SnapshotScope,
+    ToolSpec,
+)
 from agent_recorder.domain.span import Event, Span, SpanKind
 from agent_recorder.domain.trace import Totals, Trace
 from agent_recorder.domain.value_objects import (
@@ -65,6 +74,13 @@ __all__ = [
     "DiffSummary",
     "OutcomeDelta",
     "TraceDiff",
+    "Snapshot",
+    "SnapshotScope",
+    "PromptContext",
+    "PromptMessage",
+    "MemoryRef",
+    "PolicyRef",
+    "ToolSpec",
     "RecorderError",
     "ConfigurationError",
     "StorageError",
