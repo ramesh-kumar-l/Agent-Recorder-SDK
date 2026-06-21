@@ -1,8 +1,8 @@
 """``agent-recorder`` CLI.
 
-Phase 1 commands: ``list``, ``show``, ``export``. Replay/diff land in later
-phases. The CLI reads the local trace store directly; no server required.
-See project-memory-bank/13-api-contracts.md.
+Commands: ``list``, ``show``, ``export`` (Phase 1) and ``replay`` (Phase 2).
+Diff lands in a later phase. The CLI reads the local trace store directly; no
+server required. See project-memory-bank/13-api-contracts.md.
 """
 
 from __future__ import annotations
@@ -11,10 +11,17 @@ import argparse
 import sys
 from collections.abc import Sequence
 
-from agent_recorder.application.config import Config, build_recorder
+from agent_recorder.application.config import (
+    Config,
+    build_recorder,
+    build_replay_engine,
+)
 from agent_recorder.application.recorder import Recorder
+from agent_recorder.domain.errors import ReplayError
 from agent_recorder.domain.ids import TraceId
+from agent_recorder.domain.replay import ReplayMode
 from agent_recorder.serialization.json_codec import pretty_bytes, trace_to_dict
+from agent_recorder.serialization.replay_codec import replay_to_dict
 
 
 def _recorder(path: str) -> Recorder:
@@ -59,6 +66,18 @@ def _cmd_export(rec: Recorder, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_replay(_rec: Recorder, args: argparse.Namespace) -> int:
+    engine = build_replay_engine(Config(path=args.path))
+    try:
+        session = engine.replay(TraceId(args.trace_id), ReplayMode(args.mode))
+    except ReplayError as exc:
+        print(str(exc), file=sys.stderr)
+        return 1
+    sys.stdout.buffer.write(pretty_bytes(replay_to_dict(session)))
+    sys.stdout.write("\n")
+    return 0
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agent-recorder",
@@ -78,10 +97,24 @@ def _build_parser() -> argparse.ArgumentParser:
     export.add_argument("trace_id")
     export.add_argument("--format", default="json", help="export format")
     export.add_argument("--out", help="output file (default: stdout)")
+
+    replay = sub.add_parser("replay", help="replay a trace and print the session")
+    replay.add_argument("trace_id")
+    replay.add_argument(
+        "--mode",
+        default=ReplayMode.RECONSTRUCTIVE.value,
+        choices=[m.value for m in ReplayMode],
+        help="replay mode (default: reconstructive)",
+    )
     return parser
 
 
-_COMMANDS = {"list": _cmd_list, "show": _cmd_show, "export": _cmd_export}
+_COMMANDS = {
+    "list": _cmd_list,
+    "show": _cmd_show,
+    "export": _cmd_export,
+    "replay": _cmd_replay,
+}
 
 
 def main(argv: Sequence[str] | None = None) -> int:

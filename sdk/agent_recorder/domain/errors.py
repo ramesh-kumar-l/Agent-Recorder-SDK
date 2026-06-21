@@ -27,3 +27,9 @@ class SerializationError(RecorderError):
 
 class RedactionError(RecorderError):
     """The redaction pipeline failed. Treated as fail-closed for safety."""
+
+
+class ReplayError(RecorderError):
+    """A replay could not be produced (e.g. source trace missing or mode
+    unsupported). Raised by the ReplayEngine — replay is an explicit analysis
+    operation, not on the capture hot path, so it surfaces failures."""

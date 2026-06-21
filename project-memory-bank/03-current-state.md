@@ -1,6 +1,6 @@
 # 03 — Current State
 
-_Last updated: 2026-06-21 — Phase 1 complete._
+_Last updated: 2026-06-21 — Phase 2 complete._
 
 ## Repository
 - Branch: `develop` (main branch: `main`).
@@ -14,16 +14,21 @@ _Last updated: 2026-06-21 — Phase 1 complete._
 - ✅ SCP treated as external boundary behind stub ports/adapters.
 - ✅ **Phase 1 — Execution Recording: COMPLETE.** Domain, ports, serialization,
   redaction, adapters (LocalJSONStore/BlobStore/JsonExporter/UlidIdGen),
-  Recorder, public API + CLI. 56 tests green; ruff + mypy(strict) clean.
-- ✅ Tooling: uv + hatchling, CI workflow. ADR-0001/0002/0003.
+  Recorder, public API + CLI.
+- ✅ **Phase 2 — Replay Engine: COMPLETE.** `ReplaySession` domain, `ReplayEngine`
+  + reducer/timeline/cursor, `replay_codec`, `ar.replay`/`replay_cursor`,
+  `agent-recorder replay` CLI. Deterministic + < 200ms. 75 tests green; ruff +
+  mypy(strict) clean.
+- ✅ Tooling: uv + hatchling, CI workflow. ADR-0001/0002/0003/0004.
 
 ## What does NOT exist yet
-- ❌ Phase 2 (Replay) and later — not started (gated on approval).
+- ❌ Phase 3 (Diff) and later — not started (gated on approval).
 - ❌ Frontend (Phase 6).
-- ❌ Vendor auto-instrumentation (`instrument()` is a no-op for now).
+- ❌ Vendor auto-instrumentation (`instrument()` is a no-op) and replay `live`
+  mode (`ReplayMode.LIVE` modeled but guarded).
 
 ## Active phase
-**None in progress.** Next candidate: **Phase 2 — Replay Engine** (awaiting
+**None in progress.** Next candidate: **Phase 3 — Diff Engine** (awaiting
 explicit user approval per STOP CONDITION). See [[implementation-status]].
 
 ## Decisions made at Phase 1 kickoff (now locked)

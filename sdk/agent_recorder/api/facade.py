@@ -14,15 +14,23 @@ from collections.abc import Callable
 from typing import Any, TypeVar
 
 from agent_recorder.application.builders import ActiveTrace
-from agent_recorder.application.config import Config, build_recorder
+from agent_recorder.application.config import (
+    Config,
+    build_recorder,
+    build_replay_engine,
+)
 from agent_recorder.application.recorder import Recorder
+from agent_recorder.application.replay.cursor import ReplayCursor
+from agent_recorder.application.replay.engine import ReplayEngine
 from agent_recorder.domain.ids import TraceId
+from agent_recorder.domain.replay import ReplayMode, ReplaySession
 from agent_recorder.domain.trace import Trace
 
 _log = logging.getLogger("agent_recorder")
 
 _config = Config()
 _recorder: Recorder | None = None
+_replay_engine: ReplayEngine | None = None
 
 F = TypeVar("F", bound=Callable[..., Any])
 
@@ -33,12 +41,13 @@ def configure(**kwargs: Any) -> None:
     Accepts any field of :class:`Config` (store, path, redact, export, sampling,
     redaction_enabled). Call before recording.
     """
-    global _config, _recorder
+    global _config, _recorder, _replay_engine
     for key, value in kwargs.items():
         if not hasattr(_config, key):
             raise TypeError(f"unknown configuration option: {key!r}")
         setattr(_config, key, value)
     _recorder = build_recorder(_config)
+    _replay_engine = None  # rebuilt lazily against the new config
 
 
 def get_recorder() -> Recorder:
@@ -49,11 +58,20 @@ def get_recorder() -> Recorder:
     return _recorder
 
 
+def get_replay_engine() -> ReplayEngine:
+    """Return the global replay engine, building one on first use."""
+    global _replay_engine
+    if _replay_engine is None:
+        _replay_engine = build_replay_engine(_config)
+    return _replay_engine
+
+
 def reset() -> None:
-    """Reset configuration and recorder to defaults (mainly for tests)."""
-    global _config, _recorder
+    """Reset configuration, recorder and replay engine to defaults (for tests)."""
+    global _config, _recorder, _replay_engine
     _config = Config()
     _recorder = None
+    _replay_engine = None
 
 
 def record(name: str, *, input: dict[str, Any] | None = None, **metadata: Any) -> ActiveTrace:
@@ -95,6 +113,24 @@ def instrument(target: str) -> None:
         "use ar.record(...) to capture spans manually.",
         target,
     )
+
+
+def replay(
+    trace_id: str, mode: str | ReplayMode = ReplayMode.RECONSTRUCTIVE
+) -> ReplaySession:
+    """Replay a stored trace, returning an immutable ReplaySession.
+
+    ``mode`` defaults to deterministic reconstructive replay. Raises
+    ``ReplayError`` if the trace is missing. See project-memory-bank/07-replay-model.md.
+    """
+    return get_replay_engine().replay(TraceId(trace_id), ReplayMode(mode))
+
+
+def replay_cursor(
+    trace_id: str, mode: str | ReplayMode = ReplayMode.RECONSTRUCTIVE
+) -> ReplayCursor:
+    """Replay a trace and return a step-through cursor (next/prev/goto/state)."""
+    return ReplayCursor(replay(trace_id, mode))
 
 
 def get_trace(trace_id: str) -> Trace | None:

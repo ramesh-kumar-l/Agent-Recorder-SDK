@@ -21,13 +21,17 @@ from agent_recorder.api import (
     configure,
     export,
     get_recorder,
+    get_replay_engine,
     get_trace,
     instrument,
     list_traces,
     record,
     record_fn,
+    replay,
+    replay_cursor,
     reset,
 )
+from agent_recorder.domain.replay import ReplayMode, ReplaySession, ReplayStep
 from agent_recorder.domain.span import SpanKind
 from agent_recorder.domain.trace import Trace
 from agent_recorder.domain.value_objects import Status
@@ -43,9 +47,15 @@ __all__ = [
     "get_trace",
     "list_traces",
     "export",
+    "replay",
+    "replay_cursor",
     "get_recorder",
+    "get_replay_engine",
     "reset",
     "Trace",
     "SpanKind",
     "Status",
+    "ReplayMode",
+    "ReplaySession",
+    "ReplayStep",
 ]

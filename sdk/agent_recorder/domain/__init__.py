@@ -8,10 +8,17 @@ from agent_recorder.domain.errors import (
     ConfigurationError,
     RecorderError,
     RedactionError,
+    ReplayError,
     SerializationError,
     StorageError,
 )
 from agent_recorder.domain.ids import SpanId, TraceId
+from agent_recorder.domain.replay import (
+    ReplayMode,
+    ReplayResult,
+    ReplaySession,
+    ReplayStep,
+)
 from agent_recorder.domain.schema import SCHEMA_VERSION
 from agent_recorder.domain.span import Event, Span, SpanKind
 from agent_recorder.domain.trace import Totals, Trace
@@ -39,9 +46,14 @@ __all__ = [
     "Span",
     "Trace",
     "Totals",
+    "ReplayMode",
+    "ReplayStep",
+    "ReplayResult",
+    "ReplaySession",
     "RecorderError",
     "ConfigurationError",
     "StorageError",
     "SerializationError",
     "RedactionError",
+    "ReplayError",
 ]

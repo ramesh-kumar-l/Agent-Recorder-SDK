@@ -9,6 +9,7 @@ import pytest
 from agent_recorder.adapters.export.json_exporter import JsonExporter
 from agent_recorder.adapters.storage.local_json_store import LocalJSONStore
 from agent_recorder.application.recorder import Recorder
+from agent_recorder.application.replay.engine import ReplayEngine
 from agent_recorder.redaction.default_redactor import DefaultRedactor, NoopRedactor
 from agent_recorder.testing import FrozenClock, SequenceIdGen
 
@@ -38,3 +39,17 @@ def recorder(store_path: Path) -> Recorder:
 def recorder_plain(store_path: Path) -> Recorder:
     """Deterministic recorder with redaction disabled (byte-stable traces)."""
     return _make_recorder(store_path, NoopRedactor())
+
+
+def make_replay_engine(path: Path) -> ReplayEngine:
+    """Deterministic replay engine over the given store (byte-stable sessions)."""
+    return ReplayEngine(
+        clock=FrozenClock(start_ns=1_800_000_000_000_000_000),
+        id_gen=SequenceIdGen(time_ms=2),
+        store=LocalJSONStore(path),
+    )
+
+
+@pytest.fixture
+def replay_engine(store_path: Path) -> ReplayEngine:
+    return make_replay_engine(store_path)

@@ -3,7 +3,7 @@
 _Compressed save-state of what is built vs. pending, with per-phase exit
 criteria. Update this before ending any major feature._
 
-_Last updated: 2026-06-21 — Phase 1 complete (awaiting approval to start Phase 2)._
+_Last updated: 2026-06-21 — Phase 2 complete (awaiting approval to start Phase 3)._
 
 ## Legend
 ✅ done · 🟡 in progress · ⏭️ not started (gated)
@@ -41,14 +41,32 @@ Capture complete execution traces to local storage with redaction and export.
 - [x] CLI list/show/export; example + golden demo run.
 - [x] ruff + mypy(strict) + full pytest green; repo releasable.
 
-## Phase 2 — Replay Engine ⏭️ (next, gated on approval)
+## Phase 2 — Replay Engine ✅
 Deterministic reconstruction & playback of a recorded trace.
-**Exit criteria (proposed):** reconstructive replay rebuilds timeline from a
-trace; `ReplaySession` model + `replay(trace_id, mode)` API; determinism harness
-(frozen Clock/IdGen + mocked vendor boundaries); replay < 200ms on reference
-trace; `agent-recorder replay` CLI; tests + ADR + example.
 
-## Phase 3 — Diff Engine ⏭️
+**Built:**
+- Pure domain: `ReplaySession`, `ReplayStep`, `ReplayResult`, `ReplayMode`
+  (immutable, frozen). `sdk/agent_recorder/domain/replay.py`
+- Use case: `ReplayEngine` (`replay(trace_id, mode)` / `replay_trace`),
+  deterministic timeline ordering, state-folding reducer, `ReplayCursor`
+  step-through (`next/prev/goto/state`). `application/replay/`
+- Serialization: `replay_codec` (session↔dict, exact round-trip).
+- Wiring: `build_replay_engine` composition root; `ar.replay` / `ar.replay_cursor`
+  public API; `agent-recorder replay` CLI.
+- Tests (+19, 75 total green): unit, integration (record→replay), property-based
+  determinism harness (byte-stable), latency benchmark. ruff + mypy(strict) clean.
+- Docs: ADR-0004, `architecture/phase-2-overview.md`, `examples/replay_demo.py`.
+
+**Exit criteria — all met:**
+- [x] `ReplaySession` model + `replay(trace_id, mode)` API.
+- [x] Reconstructive replay rebuilds the timeline from a stored trace.
+- [x] Determinism harness: same trace + frozen Clock/IdGen → byte-identical session.
+- [x] Replay < 200ms on a 50-span reference trace (gated benchmark).
+- [x] `agent-recorder replay` CLI; example runs.
+- [x] Replay never mutates the source trace (property-tested).
+- Note: `live` re-execution modeled but guarded (needs agent code + vendor mocks).
+
+## Phase 3 — Diff Engine ⏭️ (next, gated on approval)
 Trace/replay comparison & regression framework.
 **Exit criteria (proposed):** span alignment by (parent_path, kind, name,
 ordinal) + content hash; classify unchanged/modified/added/removed/moved;

@@ -1,29 +1,37 @@
 # 30 — Session Handoff
 
-_Last updated: 2026-06-21 — Phase 1 complete._
+_Last updated: 2026-06-21 — Phase 2 complete._
 
 ## Read order for next session
 Per MEMORY BANK FIRST PRINCIPLE, read `project-memory-bank/` 00→18, then 26, then
 **`active-context.md`** and **`implementation-status.md`**, then this file.
 
 ## Where we are
-- **Phase 1 — Execution Recording: COMPLETE.** Working SDK at `sdk/agent_recorder/`,
-  56 tests green, ruff + mypy(strict) clean, CLI + example work. Repo releasable.
+- **Phase 1 — Execution Recording: COMPLETE.**
+- **Phase 2 — Replay Engine: COMPLETE.** Deterministic reconstructive replay on
+  top of Phase 1. 75 tests green, ruff + mypy(strict) clean, CLI + examples work.
+  Repo releasable.
 
-## What was just done
-- Implemented the full Phase 1 stack: domain, ports, serialization, redaction,
-  adapters, Recorder, public API, CLI. Added tests (unit/property/integration/
-  benchmark), ADR-0001/0002/0003, architecture overview, README, CI, example.
-- Created `implementation-status.md` + `active-context.md` save-state files.
+## What was just done (Phase 2)
+- `domain/replay.py`: `ReplaySession`/`ReplayStep`/`ReplayResult`/`ReplayMode`
+  (immutable). `domain/errors.py`: `ReplayError`.
+- `application/replay/`: `timeline` (ordering), `reducer` (state folding),
+  `engine` (`replay`/`replay_trace`), `cursor` (`next/prev/goto/state`).
+- `serialization/replay_codec.py` (session↔dict round-trip).
+- Wiring: `build_replay_engine`, `ar.replay`/`ar.replay_cursor`,
+  `agent-recorder replay` CLI.
+- Tests: unit + integration + determinism property harness + latency benchmark.
+- ADR-0004, `architecture/phase-2-overview.md`, `examples/replay_demo.py`.
 
 ## What's next (NOT started — needs explicit approval)
-**Phase 2 — Replay Engine.** First actions at kickoff:
-1. `ReplaySession` domain model + `replay(trace_id, mode)` use case.
-2. Reconstructive replay from a stored trace; determinism harness using the
-   existing `FrozenClock`/`SequenceIdGen` plus vendor-mock ports.
-3. ADR-0004 (replay determinism); `agent-recorder replay` CLI; tests + example.
-Acceptance: replay reconstructs a trace's timeline; replay < 200ms on a
-reference trace; determinism test is byte-stable.
+**Phase 3 — Diff Engine.** First actions at kickoff:
+1. `Diff`/`SpanDiff` domain model + `diff(a, b)` use case over traces (and/or
+   replay sessions).
+2. Span alignment by (parent_path, kind, name, ordinal) + content hash;
+   classify unchanged/modified/added/removed/moved.
+3. ADR-0005; `agent-recorder diff` CLI; golden regression harness; tests + example.
+Acceptance: stable alignment; diff < 500ms on a reference pair; classification
+covered by golden tests. See [[08-diff-model]].
 
 ## Guardrails reminder
 - Additive only, no breaking changes, no regressions.
@@ -34,7 +42,8 @@ reference trace; determinism test is byte-stable.
 
 ## How to run
 `uv pip install -e ".[dev]"` then `uv run ruff check sdk tests && uv run mypy &&
-uv run pytest`. Demo: `python examples/quickstart.py`.
+uv run pytest`. Demos: `python examples/quickstart.py`,
+`python examples/replay_demo.py`. CLI replay: `agent-recorder replay <trace_id>`.
 
 See also: [[active-context]], [[implementation-status]], [[03-current-state]],
-[[26-active-initiatives]], [[04-roadmap]].
+[[26-active-initiatives]], [[04-roadmap]], [[07-replay-model]].

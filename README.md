@@ -9,9 +9,10 @@ the Semantic Control Plane (SCP) — it integrates with SCP behind explicit port
 SCP answers *"what does the system know?"*; Agent Recorder answers *"why did the
 system do that?"*
 
-> Status: **Phase 1 — Execution Recording.** Record complete execution traces to
-> local JSON, redact sensitive data before persistence, and inspect/export via
-> CLI. Replay (Phase 2), Diff (Phase 3), and beyond are on the
+> Status: **Phase 2 — Replay Engine.** Record complete execution traces to local
+> JSON (redacting sensitive data before persistence), then deterministically
+> **replay** them step by step. Inspect, export and replay via the CLI. Diff
+> (Phase 3) and beyond are on the
 > [roadmap](project-memory-bank/04-roadmap.md).
 
 ## Why
@@ -48,9 +49,19 @@ print(trace.trace_id)
 agent-recorder list                # list recorded traces (newest first)
 agent-recorder show <trace_id>     # print a trace as JSON
 agent-recorder export <trace_id>   # export to stdout or --out file
+agent-recorder replay <trace_id>   # deterministic step-by-step replay session
 ```
 
-See [`examples/quickstart.py`](examples/quickstart.py) for a fuller demo.
+Replay in code:
+
+```python
+cursor = ar.replay_cursor(trace_id)   # or ar.replay(trace_id) for the full session
+while (step := cursor.next()) is not None:
+    print(step.index, step.kind.value, step.name, cursor.state()["tokens"]["total"])
+```
+
+See [`examples/quickstart.py`](examples/quickstart.py) and
+[`examples/replay_demo.py`](examples/replay_demo.py) for fuller demos.
 
 ## How it works
 

@@ -15,6 +15,7 @@ from agent_recorder.adapters.storage.local_json_store import LocalJSONStore
 from agent_recorder.adapters.system_clock import SystemClock
 from agent_recorder.adapters.ulid_id_gen import UlidIdGen
 from agent_recorder.application.recorder import Recorder
+from agent_recorder.application.replay.engine import ReplayEngine
 from agent_recorder.domain.errors import ConfigurationError
 from agent_recorder.ports.exporter import Exporter
 from agent_recorder.ports.redactor import Redactor
@@ -63,6 +64,21 @@ def build_recorder(config: Config) -> Recorder:
         redactor=redactor,
         exporters=exporters,
         sampling=config.sampling,
+    )
+
+
+def build_replay_engine(config: Config) -> ReplayEngine:
+    """Compose a ReplayEngine from a validated Config (the composition root).
+
+    Reads the same trace store the Recorder writes to; replay needs only a
+    clock, an id generator and read access to stored traces.
+    """
+    config.validate()
+    clock = SystemClock()
+    return ReplayEngine(
+        clock=clock,
+        id_gen=UlidIdGen(clock),
+        store=LocalJSONStore(config.path),
     )
 
 
