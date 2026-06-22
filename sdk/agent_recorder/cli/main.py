@@ -20,10 +20,17 @@ from agent_recorder.application.config import (
     build_replay_engine,
     build_snapshot_engine,
 )
+from agent_recorder.application.enterprise import (
+    build_audit_sink,
+    build_compliance_exporter,
+    build_retention_service,
+)
 from agent_recorder.application.recorder import Recorder
 from agent_recorder.domain.errors import DiffError, RcaError, ReplayError
 from agent_recorder.domain.ids import TraceId
 from agent_recorder.domain.replay import ReplayMode
+from agent_recorder.domain.retention import RetentionPolicy
+from agent_recorder.serialization.audit_codec import audit_to_dict
 from agent_recorder.serialization.diff_codec import diff_to_dict
 from agent_recorder.serialization.json_codec import pretty_bytes, trace_to_dict
 from agent_recorder.serialization.rca_codec import rca_to_dict
@@ -135,6 +142,57 @@ def _cmd_snapshot_show(_rec: Recorder, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_erase(_rec: Recorder, args: argparse.Namespace) -> int:
+    svc = build_retention_service(Config(path=args.path))
+    deleted = svc.erase_trace(TraceId(args.trace_id))
+    if not deleted:
+        print(f"trace not found: {args.trace_id}", file=sys.stderr)
+        return 1
+    print(f"erased {args.trace_id}")
+    return 0
+
+
+def _cmd_retention_sweep(_rec: Recorder, args: argparse.Namespace) -> int:
+    svc = build_retention_service(Config(path=args.path))
+    policy = RetentionPolicy(
+        max_age_seconds=args.max_age_seconds,
+        max_count=args.max_count,
+    )
+    result = svc.sweep(policy)
+    print(
+        f"scanned {result.scanned}, deleted "
+        f"{len(result.deleted_traces)} traces + {len(result.deleted_snapshots)} snapshots"
+    )
+    return 0
+
+
+def _cmd_compliance_export(_rec: Recorder, args: argparse.Namespace) -> int:
+    config = Config(path=args.path)
+    exporter = build_compliance_exporter(config)
+    manifest = exporter.export(args.out, generated_by="cli")
+    tc, ec = manifest["trace_count"], manifest["audit_event_count"]
+    print(f"wrote {args.out} ({tc} traces, {ec} events)")
+    return 0
+
+
+def _cmd_audit(_rec: Recorder, args: argparse.Namespace) -> int:
+    import json as _json
+    sink = build_audit_sink(Config(path=args.path))
+    events = sink.read(args.limit)
+    if not events:
+        print("no audit events found")
+        return 0
+    for event in events:
+        print(_json.dumps(audit_to_dict(event)))
+    return 0
+
+
+def _cmd_keygen(_rec: Recorder, _args: argparse.Namespace) -> int:
+    from agent_recorder.adapters.crypto.fernet_encryptor import FernetEncryptor
+    print(FernetEncryptor.generate_key())
+    return 0
+
+
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agent-recorder",
@@ -175,6 +233,24 @@ def _build_parser() -> argparse.ArgumentParser:
 
     snapshot = sub.add_parser("snapshot", help="print a context snapshot as JSON")
     snapshot.add_argument("snapshot_id")
+
+    erase = sub.add_parser("erase", help="permanently delete a trace (right-to-erasure)")
+    erase.add_argument("trace_id")
+
+    sweep = sub.add_parser("retention-sweep", help="delete expired traces/snapshots")
+    sweep.add_argument("--max-age-seconds", type=int, dest="max_age_seconds", default=None)
+    sweep.add_argument("--max-count", type=int, dest="max_count", default=None)
+
+    export_cmd = sub.add_parser(
+        "compliance-export", help="bundle traces+audit into a zip archive"
+    )
+    export_cmd.add_argument("out", help="output .zip path")
+
+    audit_cmd = sub.add_parser("audit", help="print audit log (newest first)")
+    audit_cmd.add_argument("--limit", type=int, default=None)
+
+    sub.add_parser("keygen", help="generate a Fernet encryption key")
+
     return parser
 
 
@@ -187,6 +263,11 @@ _COMMANDS = {
     "rca": _cmd_rca,
     "snapshots": _cmd_snapshots,
     "snapshot": _cmd_snapshot_show,
+    "erase": _cmd_erase,
+    "retention-sweep": _cmd_retention_sweep,
+    "compliance-export": _cmd_compliance_export,
+    "audit": _cmd_audit,
+    "keygen": _cmd_keygen,
 }
 
 

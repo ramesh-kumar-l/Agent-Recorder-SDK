@@ -39,6 +39,7 @@ from agent_recorder.application.replay.engine import ReplayEngine
 from agent_recorder.application.retention.service import RetentionService
 from agent_recorder.application.security.audit_log import AuditLogger
 from agent_recorder.application.security.authorizer import Authorizer
+from agent_recorder.application.snapshot.engine import SnapshotEngine
 from agent_recorder.domain.ids import TraceId
 from agent_recorder.domain.rbac import ADMIN, Principal
 from agent_recorder.domain.replay import ReplayMode

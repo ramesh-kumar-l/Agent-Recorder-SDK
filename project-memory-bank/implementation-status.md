@@ -3,7 +3,7 @@
 _Compressed save-state of what is built vs. pending, with per-phase exit
 criteria. Update this before ending any major feature._
 
-_Last updated: 2026-06-21 — Phase 5 complete (awaiting approval to start Phase 6)._
+_Last updated: 2026-06-22 — Phase 7 Enterprise complete. 188 tests green._
 
 ## Legend
 ✅ done · 🟡 in progress · ⏭️ not started (gated)
@@ -203,9 +203,74 @@ typecheck && npm test && npm run e2e` (e2e needs the API on :8787 + seeded store
 - [x] vitest + Playwright suites authored.
 - [~] Full `pytest` + `npm test`/`e2e` green — pending a clean shell (see above).
 
-## Phase 7 — Enterprise ⏭️
-**Exit (proposed):** RBAC, multi-user, retention/erasure, Postgres/S3 adapters,
-encryption-at-rest, compliance exports, audit controls.
+## Phase 7 — Enterprise ✅
+RBAC, multi-user, retention/erasure, Postgres/S3 adapters, encryption-at-rest,
+compliance exports, and audit trail.
+
+**Built:**
+- Domain: `Permission`, `Role`, `Principal`, built-in roles (VIEWER/ANALYST/ADMIN),
+  `AuditEvent`, `RetentionPolicy/Result`, 4 new error types.
+- Ports: `AuthProvider`, `AuditSink`, `Encryptor` protocols.
+- Adapters: `NullEncryptor` (default, zero-dep), `FernetEncryptor` (AES-128-CBC,
+  lazy `cryptography`), `EncryptingSerializer` (composes with any store),
+  `SqlTraceStore` (DB-API 2.0 with SQLite + Postgres dialects), `S3BlobStore`
+  (content-addressed, lazy `boto3`), `StaticTokenAuthProvider` (constant-time
+  hmac), `JsonlAuditSink` (append-only JSONL, thread-locked).
+- Application: `Authorizer`, `AuditLogger` (sink-failure-tolerant), `RetentionService`
+  (sweep + erase), `ComplianceExporter` (zip bundle), `enterprise.py` composition root.
+- HTTP: `Route` dataclass, `ROUTE_TABLE` (12 routes), `admin_handlers`, full
+  RBAC-enforced router in `app.py`. Auth-off compat: anonymous = ADMIN.
+- CLI: `erase`, `retention-sweep`, `compliance-export`, `audit`, `keygen`.
+- `pyproject.toml`: optional extras `[encryption]`, `[postgres]`, `[s3]`, `[enterprise]`.
+- Tests (65 new, 188 total green): 33 unit + 9 sqlite + 9 S3 + 14 RBAC live-server.
+- ruff clean; mypy --strict clean (100 source files).
+
+**Exit criteria — all met:**
+- [x] RBAC: `Permission`/`Role`/`Principal`; 3 built-in roles; `Authorizer`.
+- [x] Retention/erasure: `RetentionService.sweep()` + `erase_trace()`.
+- [x] Postgres adapter: `SqlTraceStore` (sqlite + postgres dialect), lazy psycopg.
+- [x] S3 adapter: `S3BlobStore` with `ObjectClient` Protocol, lazy boto3.
+- [x] Encryption-at-rest: `EncryptingSerializer` (null default; Fernet optional).
+- [x] Audit log: `JsonlAuditSink` + `AuditLogger` (never crashes request path).
+- [x] Compliance export: zip bundle (manifest + traces + audit.jsonl).
+- [x] HTTP RBAC enforcement: 401/403 correctly returned; audit every auth'd route.
+- [x] Auth disabled = Phase 6 compatible (anonymous = ADMIN, full access).
+- [x] ruff + mypy(strict) + full pytest (188) green.
+
+## Phase 8 — Performance & Scale ✅
+STOP — awaiting approval before Phase 9.
+
+**Built:**
+- Connection pooling: `SimpleConnectionPool` (queue.Queue, thread-safe);
+  `_PooledConnection` proxy (close → return to pool); `pooled_sqlite_store()` /
+  `pooled_postgres_store()` factories. `Config.pool_size` wires it.
+- Async write path: `BufferedTraceStore` (ThreadPoolExecutor); `put()` returns
+  immediately; reads always synchronous; `flush(timeout)` + `close()` lifecycle;
+  context manager support. `Config.write_buffer_workers` wires it.
+- W3C TraceContext: `TraceContext` frozen dataclass (trace_id/parent_id/flags,
+  `sampled` property, `with_sampled()`); `W3cCodec` — `encode()`/`decode()`
+  (`traceparent` header format); `inject(carrier, …)` / `extract(carrier)`
+  propagation helpers. `adapters/propagation/w3c.py`.
+- OTel bridge: `OtelExporter` (stdlib-only OTLP/HTTP JSON; no third-party deps);
+  ULID → 128-bit/64-bit OTel IDs via SHA-256; SpanKind → CLIENT/SERVER/INTERNAL
+  mapping; `_build_otlp_payload` helper; live HTTPServer round-trip tested.
+  `Config.otel_endpoint` / `otel_service_name` + `"otlp-json"` in export list.
+- ADR-0011 documents all four design decisions.
+- Tests (57 new, 245 total green): 10 connection pool + 13 buffered store +
+  24 trace context / W3C codec + 20 OTel exporter.
+- ruff clean; mypy --strict clean (106 source files).
+
+**Exit criteria — all met:**
+- [x] Connection pooling for sqlite/postgres: `SimpleConnectionPool` + thread-safe.
+- [x] Async write path: `BufferedTraceStore` (non-blocking put, flush, close).
+- [x] W3C TraceContext: encode/decode/inject/extract; `TraceContext` domain type.
+- [x] OTel bridge: `OtelExporter` (OTLP/JSON, stdlib only, live HTTP round-trip).
+- [x] All wired into `Config` composition root (additive, no breaking changes).
+- [x] ruff + mypy(strict) + full pytest (245) green.
+
+## Phase 9 — Multi-Tenant SaaS ⏭️
+**Exit (proposed):** Tenant isolation, rate limiting, metrics endpoint,
+Helm chart / k8s manifests, distributed tracing correlation.
 
 ## Standing guardrails
 Additive only · no breaking changes · never rebuild SCP · STOP after each phase

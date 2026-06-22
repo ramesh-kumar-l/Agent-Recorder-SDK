@@ -67,7 +67,7 @@ class S3BlobStore:
 def s3_blob_store(bucket: str, *, prefix: str = "", **client_kwargs: Any) -> S3BlobStore:
     """Build an S3BlobStore over a real boto3 client (requires ``[s3]`` extra)."""
     try:
-        import boto3
+        import boto3  # type: ignore[import-not-found]
     except ModuleNotFoundError as exc:
         raise DependencyError(
             "the s3 blob store requires the 's3' extra: "

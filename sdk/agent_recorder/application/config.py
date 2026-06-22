@@ -15,7 +15,13 @@ from pathlib import Path
 from agent_recorder.adapters.crypto.fernet_encryptor import FernetEncryptor
 from agent_recorder.adapters.crypto.null_encryptor import NullEncryptor
 from agent_recorder.adapters.export.json_exporter import JsonExporter
+from agent_recorder.adapters.export.otel_exporter import OtelExporter
 from agent_recorder.adapters.json_serializer import JsonSerializer
+from agent_recorder.adapters.storage.buffered_trace_store import BufferedTraceStore
+from agent_recorder.adapters.storage.connection_pool import (
+    pooled_postgres_store,
+    pooled_sqlite_store,
+)
 from agent_recorder.adapters.storage.encrypting_serializer import EncryptingSerializer
 from agent_recorder.adapters.storage.local_json_store import LocalJSONStore
 from agent_recorder.adapters.storage.local_snapshot_store import LocalSnapshotStore
@@ -36,7 +42,7 @@ from agent_recorder.ports.store import TraceStore
 from agent_recorder.redaction.default_redactor import DefaultRedactor, NoopRedactor
 
 _STORES = {"local-json", "sqlite", "postgres"}
-_EXPORTERS = {"json"}
+_EXPORTERS = {"json", "otlp-json"}
 _ENCRYPTION = {"none", "fernet"}
 _KEY_ENV = "AGENT_RECORDER_ENCRYPTION_KEY"
 
@@ -60,6 +66,11 @@ class Config:
     auth_enabled: bool = False
     auth_tokens: dict[str, dict[str, object]] = field(default_factory=dict)
     audit_enabled: bool = True
+    # -- Phase 8 (performance & scale) ------------------------------------
+    pool_size: int = 0  # >0 enables connection pooling for sqlite/postgres
+    write_buffer_workers: int = 0  # >0 enables async write path
+    otel_endpoint: str = ""  # OTLP/HTTP endpoint, e.g. http://localhost:4318/v1/traces
+    otel_service_name: str = "agent-recorder"  # OTel resource service.name
 
     def validate(self) -> None:
         if self.store not in _STORES:
@@ -169,18 +180,35 @@ def build_rca_engine(config: Config) -> RcaEngine:
 
 
 def _build_trace_store(config: Config) -> TraceStore:
-    """Select the trace store backend, wrapping it with encryption-at-rest.
+    """Select the trace store backend, wrapping with encryption then buffering.
 
-    Encryption is applied at the serializer, so it composes with every backend.
+    Encryption is applied at the serializer layer (composes with every backend).
+    Connection pooling is applied to SQL stores when pool_size > 0.
+    Async write buffering is applied last when write_buffer_workers > 0.
     """
     serializer = _build_serializer(config)
+    sqlite_path = str(Path(config.path) / "traces.sqlite")
     if config.store == "local-json":
-        return LocalJSONStore(config.path, serializer=serializer)
-    if config.store == "sqlite":
-        return sqlite_store(str(Path(config.path) / "traces.sqlite"), serializer=serializer)
-    if config.store == "postgres":
-        return postgres_store(config.dsn, serializer=serializer)
-    raise ConfigurationError(f"unknown store {config.store!r}")
+        store: TraceStore = LocalJSONStore(config.path, serializer=serializer)
+    elif config.store == "sqlite":
+        if config.pool_size > 0:
+            store = pooled_sqlite_store(
+                sqlite_path, pool_size=config.pool_size, serializer=serializer
+            )
+        else:
+            store = sqlite_store(sqlite_path, serializer=serializer)
+    elif config.store == "postgres":
+        if config.pool_size > 0:
+            store = pooled_postgres_store(
+                config.dsn, pool_size=config.pool_size, serializer=serializer
+            )
+        else:
+            store = postgres_store(config.dsn, serializer=serializer)
+    else:
+        raise ConfigurationError(f"unknown store {config.store!r}")
+    if config.write_buffer_workers > 0:
+        store = BufferedTraceStore(store, max_workers=config.write_buffer_workers)
+    return store
 
 
 def _build_serializer(config: Config) -> Serializer:
@@ -212,4 +240,7 @@ def _build_exporters(config: Config) -> list[Exporter]:
     for name in config.export:
         if name == "json":
             exporters.append(JsonExporter())
+        elif name == "otlp-json":
+            endpoint = config.otel_endpoint or "http://localhost:4318/v1/traces"
+            exporters.append(OtelExporter(endpoint=endpoint, service_name=config.otel_service_name))
     return exporters

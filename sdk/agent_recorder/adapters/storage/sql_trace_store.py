@@ -126,7 +126,7 @@ def sqlite_store(path: str, *, serializer: Serializer | None = None) -> SqlTrace
 def postgres_store(dsn: str, *, serializer: Serializer | None = None) -> SqlTraceStore:
     """Build a SqlTraceStore over Postgres (requires the ``[postgres]`` extra)."""
     try:
-        import psycopg
+        import psycopg  # type: ignore[import-not-found]
     except ModuleNotFoundError as exc:
         raise DependencyError(
             "the postgres store requires the 'postgres' extra: "

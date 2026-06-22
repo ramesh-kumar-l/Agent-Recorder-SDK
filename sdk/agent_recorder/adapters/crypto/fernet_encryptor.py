@@ -9,6 +9,8 @@ import is lazy so the core stays zero-dependency; a missing extra raises a clear
 
 from __future__ import annotations
 
+from typing import Any
+
 from agent_recorder.domain.errors import DependencyError, EncryptionError
 
 
@@ -20,12 +22,13 @@ class FernetEncryptor:
     def __init__(self, key: str | bytes) -> None:
         fernet_cls = _load_fernet()
         try:
-            self._fernet = fernet_cls(key)  # type: ignore[misc]
+            self._fernet: Any = fernet_cls(key)
         except Exception as exc:  # invalid key material
             raise EncryptionError(f"invalid Fernet key: {exc}") from exc
 
     def encrypt(self, plaintext: bytes) -> bytes:
-        return self._fernet.encrypt(plaintext)
+        result: bytes = self._fernet.encrypt(plaintext)
+        return result
 
     def decrypt(self, ciphertext: bytes) -> bytes:
         try:
@@ -38,12 +41,13 @@ class FernetEncryptor:
     def generate_key() -> str:
         """Mint a new url-safe base64 key (for `agent-recorder` config)."""
         fernet_cls = _load_fernet()
-        return fernet_cls.generate_key().decode("ascii")  # type: ignore[union-attr]
+        key: bytes = fernet_cls.generate_key()
+        return key.decode("ascii")
 
 
-def _load_fernet() -> type:
+def _load_fernet() -> Any:
     try:
-        from cryptography.fernet import Fernet
+        from cryptography.fernet import Fernet  # type: ignore[import-not-found]
     except ModuleNotFoundError as exc:
         raise DependencyError(
             "encryption requires the 'cryptography' extra: "

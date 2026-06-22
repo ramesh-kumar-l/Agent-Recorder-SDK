@@ -1,9 +1,11 @@
-"""Stdlib HTTP server + router for the read-only API (Phase 6).
+"""Stdlib HTTP server + router for the API (Phase 6 read API + Phase 7 RBAC).
 
 Pure ``http.server`` to honour the zero-dependency rule (ADR-0001). Routing is
-a small regex table over :data:`ROUTES`; dispatch maps the domain analysis
-errors to 404 and guarantees the server never crashes on a bad request.
-See project-memory-bank/13-api-contracts.md.
+a small per-method regex table over :data:`ROUTE_TABLE`. Each request is
+authenticated (bearer token -> principal), authorized against the route's
+required permission, audited, and dispatched. Domain analysis errors map to
+404, auth failures to 401/403, bad input to 400; the server never crashes on a
+single bad request. See project-memory-bank/13-api-contracts.md.
 """
 
 from __future__ import annotations
@@ -13,10 +15,18 @@ import logging
 import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, cast
-from urllib.parse import parse_qs, urlparse
 
-from agent_recorder.domain.errors import DiffError, RcaError, ReplayError
-from agent_recorder.server.handlers import ROUTES, ApiContext, Handler, build_context
+from agent_recorder.application.config import Config
+from agent_recorder.domain.errors import (
+    AuthorizationError,
+    DiffError,
+    RcaError,
+    ReplayError,
+)
+from agent_recorder.domain.rbac import Principal
+from agent_recorder.server.auth import Route, extract_bearer
+from agent_recorder.server.handlers import ApiContext, build_context
+from agent_recorder.server.routes import ROUTE_TABLE
 
 _log = logging.getLogger("agent_recorder.server")
 
@@ -28,13 +38,14 @@ def _compile(pattern: str) -> re.Pattern[str]:
     return re.compile("^" + regex + "$")
 
 
-_COMPILED: list[tuple[re.Pattern[str], Handler]] = [
-    (_compile(pattern), handler) for pattern, handler in ROUTES
-]
+# method -> list of (compiled pattern, route)
+_BY_METHOD: dict[str, list[tuple[re.Pattern[str], Route]]] = {}
+for _route in ROUTE_TABLE:
+    _BY_METHOD.setdefault(_route.method, []).append((_compile(_route.pattern), _route))
 
 
 class _RequestHandler(BaseHTTPRequestHandler):
-    """Per-request handler; dispatches GET against the compiled route table."""
+    """Per-request handler: authenticate, authorize, audit, dispatch."""
 
     server_version = "agent-recorder-api"
 
@@ -47,29 +58,89 @@ class _RequestHandler(BaseHTTPRequestHandler):
         self._cors_headers()
         self.end_headers()
 
-    def do_GET(self) -> None:  # noqa: N802 (http.server naming)
+    def do_GET(self) -> None:  # noqa: N802
+        self._handle("GET")
+
+    def do_POST(self) -> None:  # noqa: N802
+        self._drain_body()
+        self._handle("POST")
+
+    def do_DELETE(self) -> None:  # noqa: N802
+        self._handle("DELETE")
+
+    def _handle(self, method: str) -> None:
+        from urllib.parse import parse_qs, urlparse
+
         parsed = urlparse(self.path)
         query = {key: values[0] for key, values in parse_qs(parsed.query).items()}
-        for regex, handler in _COMPILED:
+        for regex, route in _BY_METHOD.get(method, []):
             match = regex.match(parsed.path)
             if match is not None:
-                self._dispatch(handler, match.groupdict(), query)
+                self._dispatch(route, match.groupdict(), query)
                 return
         self._write(404, {"error": "not found", "path": parsed.path})
 
     def _dispatch(
-        self, handler: Handler, params: dict[str, str], query: dict[str, str]
+        self, route: Route, params: dict[str, str], query: dict[str, str]
     ) -> None:
+        ctx = self._context
+        resource = params.get("id", "*")
+        auth = self._authenticate(ctx, route)
+        if isinstance(auth, tuple):  # authentication failed -> (status, body)
+            self._audit(ctx, route, resource, "unknown", "deny")
+            self._write(*auth)
+            return
+        principal = auth
         try:
-            status, body = handler(self._context, params, query)
+            if route.permission is not None:
+                ctx.authorizer.require(principal, route.permission)
+            status, body = route.handler(ctx, params, query)
+            outcome = "ok" if status < 400 else "error"
+        except AuthorizationError as exc:
+            status, body, outcome = 403, {"error": str(exc)}, "deny"
         except _NOT_FOUND_ERRORS as exc:
-            status, body = 404, {"error": str(exc)}
+            status, body, outcome = 404, {"error": str(exc)}, "error"
         except ValueError as exc:
-            status, body = 400, {"error": str(exc)}
+            status, body, outcome = 400, {"error": str(exc)}, "error"
         except Exception:  # never crash the server on one bad request
             _log.exception("unhandled error in handler")
-            status, body = 500, {"error": "internal server error"}
+            status, body, outcome = 500, {"error": "internal server error"}, "error"
+        self._audit(ctx, route, resource, principal.id, outcome)
         self._write(status, body)
+
+    def _authenticate(
+        self, ctx: ApiContext, route: Route
+    ) -> Principal | tuple[int, dict[str, Any]]:
+        if route.permission is None or not ctx.require_auth:
+            return ctx.anonymous
+        token = extract_bearer(self.headers.get("Authorization"))
+        principal = ctx.auth_provider.authenticate(token)
+        if principal is None:
+            return 401, {"error": "authentication required"}
+        return principal
+
+    def _audit(
+        self,
+        ctx: ApiContext,
+        route: Route,
+        resource: str,
+        principal_id: str,
+        outcome: str,
+    ) -> None:
+        if route.permission is None:  # public routes (health) are not audited
+            return
+        ctx.audit_logger.record(
+            principal_id=principal_id,
+            action=route.action,
+            resource=resource,
+            outcome=outcome,
+            method=route.method,
+        )
+
+    def _drain_body(self) -> None:
+        length = int(self.headers.get("Content-Length") or 0)
+        if length > 0:
+            self.rfile.read(length)
 
     def _write(self, status: int, body: dict[str, Any]) -> None:
         payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
@@ -82,8 +153,8 @@ class _RequestHandler(BaseHTTPRequestHandler):
 
     def _cors_headers(self) -> None:
         self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, DELETE, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
 
     def log_message(self, fmt: str, *args: Any) -> None:  # quiet by default
         _log.debug("%s - %s", self.address_string(), fmt % args)
@@ -100,17 +171,25 @@ class _ApiServer(ThreadingHTTPServer):
 
 
 def create_server(
-    path: str = ".agent-recorder", host: str = "127.0.0.1", port: int = 8787
+    path: str = ".agent-recorder",
+    host: str = "127.0.0.1",
+    port: int = 8787,
+    *,
+    config: Config | None = None,
 ) -> _ApiServer:
     """Build (but do not start) the API server over the given store path."""
-    return _ApiServer((host, port), build_context(path))
+    return _ApiServer((host, port), build_context(path, config))
 
 
 def serve(
-    path: str = ".agent-recorder", host: str = "127.0.0.1", port: int = 8787
+    path: str = ".agent-recorder",
+    host: str = "127.0.0.1",
+    port: int = 8787,
+    *,
+    config: Config | None = None,
 ) -> None:
     """Build and run the API server until interrupted."""
-    server = create_server(path, host, port)
+    server = create_server(path, host, port, config=config)
     bound_host, bound_port = server.server_address[:2]
     host_str = bound_host.decode() if isinstance(bound_host, bytes) else str(bound_host)
     url = f"http://{host_str}:{bound_port}"
