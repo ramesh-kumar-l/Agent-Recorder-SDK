@@ -45,3 +45,22 @@ class RcaError(RecorderError):
     """A root cause analysis could not be produced (e.g. the source trace is
     missing). Raised by the RcaEngine — RCA is an explicit analysis operation,
     not on the capture hot path, so it surfaces failures."""
+
+
+class AuthenticationError(RecorderError):
+    """A request could not be authenticated (missing or invalid credentials).
+    Maps to HTTP 401 at the API boundary. Phase 7 (RBAC)."""
+
+
+class AuthorizationError(RecorderError):
+    """An authenticated principal lacks the permission a route requires.
+    Maps to HTTP 403 at the API boundary. Phase 7 (RBAC)."""
+
+
+class EncryptionError(RecorderError):
+    """Encrypting or decrypting a record at rest failed. Phase 7."""
+
+
+class DependencyError(ConfigurationError):
+    """An optional backend (postgres/s3/encryption) was selected but its extra
+    is not installed. The message names the extra to `pip install`. Phase 7."""

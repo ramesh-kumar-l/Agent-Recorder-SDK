@@ -11,8 +11,10 @@ from __future__ import annotations
 
 from collections.abc import Callable
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
+from agent_recorder.application.compliance.export import ComplianceExporter
 from agent_recorder.application.config import (
     Config,
     build_diff_engine,
@@ -22,13 +24,27 @@ from agent_recorder.application.config import (
     build_snapshot_engine,
 )
 from agent_recorder.application.diff.engine import DiffEngine
+from agent_recorder.application.enterprise import (
+    build_audit_logger,
+    build_audit_sink,
+    build_auth_provider,
+    build_authorizer,
+    build_compliance_exporter,
+    build_retention_service,
+    retention_policy,
+)
 from agent_recorder.application.rca.engine import RcaEngine
 from agent_recorder.application.recorder import Recorder
 from agent_recorder.application.replay.engine import ReplayEngine
-from agent_recorder.application.snapshot.engine import SnapshotEngine
+from agent_recorder.application.retention.service import RetentionService
+from agent_recorder.application.security.audit_log import AuditLogger
+from agent_recorder.application.security.authorizer import Authorizer
 from agent_recorder.domain.ids import TraceId
+from agent_recorder.domain.rbac import ADMIN, Principal
 from agent_recorder.domain.replay import ReplayMode
+from agent_recorder.domain.retention import RetentionPolicy
 from agent_recorder.domain.trace import Trace
+from agent_recorder.ports.auth import AuthProvider
 from agent_recorder.serialization.diff_codec import diff_to_dict
 from agent_recorder.serialization.json_codec import trace_to_dict
 from agent_recorder.serialization.rca_codec import rca_to_dict
@@ -39,24 +55,48 @@ from agent_recorder.serialization.timefmt import ns_to_iso
 
 @dataclass(frozen=True, slots=True)
 class ApiContext:
-    """Engines shared across requests, built once per server."""
+    """Engines and enterprise services shared across requests, built once."""
 
     recorder: Recorder
     replay_engine: ReplayEngine
     diff_engine: DiffEngine
     snapshot_engine: SnapshotEngine
     rca_engine: RcaEngine
+    authorizer: Authorizer
+    auth_provider: AuthProvider
+    audit_logger: AuditLogger
+    retention_service: RetentionService
+    compliance_exporter: ComplianceExporter
+    retention_policy: RetentionPolicy
+    require_auth: bool
+    export_dir: str
+    anonymous: Principal
 
 
-def build_context(path: str) -> ApiContext:
-    """Compose all use-case engines against a single trace store path."""
-    config = Config(path=path)
+def build_context(path: str, config: Config | None = None) -> ApiContext:
+    """Compose all use-case engines and enterprise services for the server.
+
+    Auth is off unless ``config.auth_enabled`` is set; with it off, requests run
+    as a synthetic ``anonymous`` admin so the read API matches Phase 6 behaviour
+    while still being audited. See adrs/0009-enterprise-rbac.md.
+    """
+    config = config or Config(path=path)
+    sink = build_audit_sink(config)
     return ApiContext(
         recorder=build_recorder(config),
         replay_engine=build_replay_engine(config),
         diff_engine=build_diff_engine(config),
         snapshot_engine=build_snapshot_engine(config),
         rca_engine=build_rca_engine(config),
+        authorizer=build_authorizer(config),
+        auth_provider=build_auth_provider(config),
+        audit_logger=build_audit_logger(config, sink),
+        retention_service=build_retention_service(config),
+        compliance_exporter=build_compliance_exporter(config, sink),
+        retention_policy=retention_policy(config),
+        require_auth=config.auth_enabled,
+        export_dir=str(Path(config.path) / "exports"),
+        anonymous=Principal("anonymous", (ADMIN,)),
     )
 
 
@@ -154,15 +194,3 @@ def get_snapshot(
     if snap is None:
         return 404, {"error": f"snapshot not found: {params['id']}"}
     return 200, snapshot_to_dict(snap)
-
-
-ROUTES: list[tuple[str, Handler]] = [
-    ("/api/health", health),
-    ("/api/traces", list_traces),
-    ("/api/traces/{id}", get_trace),
-    ("/api/traces/{id}/replay", get_replay),
-    ("/api/traces/{id}/rca", get_rca),
-    ("/api/diff", get_diff),
-    ("/api/snapshots", list_snapshots),
-    ("/api/snapshots/{id}", get_snapshot),
-]

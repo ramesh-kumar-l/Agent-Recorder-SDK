@@ -8,11 +8,18 @@ See project-memory-bank/13-api-contracts.md.
 
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass, field
+from pathlib import Path
 
+from agent_recorder.adapters.crypto.fernet_encryptor import FernetEncryptor
+from agent_recorder.adapters.crypto.null_encryptor import NullEncryptor
 from agent_recorder.adapters.export.json_exporter import JsonExporter
+from agent_recorder.adapters.json_serializer import JsonSerializer
+from agent_recorder.adapters.storage.encrypting_serializer import EncryptingSerializer
 from agent_recorder.adapters.storage.local_json_store import LocalJSONStore
 from agent_recorder.adapters.storage.local_snapshot_store import LocalSnapshotStore
+from agent_recorder.adapters.storage.sql_trace_store import postgres_store, sqlite_store
 from agent_recorder.adapters.system_clock import SystemClock
 from agent_recorder.adapters.ulid_id_gen import UlidIdGen
 from agent_recorder.application.diff.engine import DiffEngine
@@ -21,12 +28,17 @@ from agent_recorder.application.recorder import Recorder
 from agent_recorder.application.replay.engine import ReplayEngine
 from agent_recorder.application.snapshot.engine import SnapshotEngine
 from agent_recorder.domain.errors import ConfigurationError
+from agent_recorder.ports.encryptor import Encryptor
 from agent_recorder.ports.exporter import Exporter
 from agent_recorder.ports.redactor import Redactor
+from agent_recorder.ports.serializer import Serializer
+from agent_recorder.ports.store import TraceStore
 from agent_recorder.redaction.default_redactor import DefaultRedactor, NoopRedactor
 
-_STORES = {"local-json"}
+_STORES = {"local-json", "sqlite", "postgres"}
 _EXPORTERS = {"json"}
+_ENCRYPTION = {"none", "fernet"}
+_KEY_ENV = "AGENT_RECORDER_ENCRYPTION_KEY"
 
 
 @dataclass(slots=True)
@@ -39,6 +51,15 @@ class Config:
     redaction_enabled: bool = True
     export: list[str] = field(default_factory=lambda: ["json"])
     sampling: float = 1.0
+    # -- Phase 7 (enterprise) ----------------------------------------------
+    dsn: str = ""  # Postgres connection string when store == "postgres"
+    encryption: str = "none"  # "none" | "fernet"
+    encryption_key: str = ""  # Fernet key; falls back to AGENT_RECORDER_ENCRYPTION_KEY
+    retention_max_age_seconds: int | None = None
+    retention_max_count: int | None = None
+    auth_enabled: bool = False
+    auth_tokens: dict[str, dict[str, object]] = field(default_factory=dict)
+    audit_enabled: bool = True
 
     def validate(self) -> None:
         if self.store not in _STORES:
@@ -52,13 +73,26 @@ class Config:
             )
         if not 0.0 <= self.sampling <= 1.0:
             raise ConfigurationError("sampling must be between 0.0 and 1.0")
+        if self.store == "postgres" and not self.dsn:
+            raise ConfigurationError("postgres store requires a 'dsn'")
+        if self.encryption not in _ENCRYPTION:
+            raise ConfigurationError(
+                f"unknown encryption {self.encryption!r}; supported: {sorted(_ENCRYPTION)}"
+            )
+        if self.encryption == "fernet" and not self._resolved_key():
+            raise ConfigurationError(
+                f"encryption 'fernet' requires 'encryption_key' or ${_KEY_ENV}"
+            )
+
+    def _resolved_key(self) -> str:
+        return self.encryption_key or os.environ.get(_KEY_ENV, "")
 
 
 def build_recorder(config: Config) -> Recorder:
     """Compose a Recorder from a validated Config (the composition root)."""
     config.validate()
     clock = SystemClock()
-    store = LocalJSONStore(config.path)
+    store = _build_trace_store(config)
     redactor = _build_redactor(config)
     exporters = _build_exporters(config)
     return Recorder(
@@ -82,7 +116,7 @@ def build_replay_engine(config: Config) -> ReplayEngine:
     return ReplayEngine(
         clock=clock,
         id_gen=UlidIdGen(clock),
-        store=LocalJSONStore(config.path),
+        store=_build_trace_store(config),
     )
 
 
@@ -97,7 +131,7 @@ def build_diff_engine(config: Config) -> DiffEngine:
     return DiffEngine(
         clock=clock,
         id_gen=UlidIdGen(clock),
-        store=LocalJSONStore(config.path),
+        store=_build_trace_store(config),
     )
 
 
@@ -129,9 +163,40 @@ def build_rca_engine(config: Config) -> RcaEngine:
     return RcaEngine(
         clock=clock,
         id_gen=UlidIdGen(clock),
-        store=LocalJSONStore(config.path),
+        store=_build_trace_store(config),
         replay_engine=build_replay_engine(config),
     )
+
+
+def _build_trace_store(config: Config) -> TraceStore:
+    """Select the trace store backend, wrapping it with encryption-at-rest.
+
+    Encryption is applied at the serializer, so it composes with every backend.
+    """
+    serializer = _build_serializer(config)
+    if config.store == "local-json":
+        return LocalJSONStore(config.path, serializer=serializer)
+    if config.store == "sqlite":
+        return sqlite_store(str(Path(config.path) / "traces.sqlite"), serializer=serializer)
+    if config.store == "postgres":
+        return postgres_store(config.dsn, serializer=serializer)
+    raise ConfigurationError(f"unknown store {config.store!r}")
+
+
+def _build_serializer(config: Config) -> Serializer:
+    base: Serializer = JsonSerializer()
+    encryptor = _build_encryptor(config)
+    if isinstance(encryptor, NullEncryptor):
+        return base
+    return EncryptingSerializer(base, encryptor)
+
+
+def _build_encryptor(config: Config) -> Encryptor:
+    if config.encryption == "none":
+        return NullEncryptor()
+    if config.encryption == "fernet":
+        return FernetEncryptor(config._resolved_key())
+    raise ConfigurationError(f"unknown encryption {config.encryption!r}")
 
 
 def _build_redactor(config: Config) -> Redactor:

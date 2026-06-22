@@ -63,7 +63,7 @@ def test_handlers_serve_every_use_case(tmp_path: Path) -> None:
     assert status == 200 and body["trace_id"] == bad_id
 
     status, body = get_replay(ctx, {"id": good_id}, {})
-    assert status == 200 and body["trace_id"] == good_id
+    assert status == 200 and body["source_trace_id"] == good_id
 
     status, body = get_rca(ctx, {"id": bad_id}, {})
     assert status == 200 and body["root_cause"]["name"] == "order_lookup"
