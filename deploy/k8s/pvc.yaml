@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: agent-recorder-data
+  namespace: agent-recorder
+  labels:
+    app.kubernetes.io/name: agent-recorder
+    app.kubernetes.io/component: storage
+spec:
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 10Gi
+  # storageClassName: standard  # uncomment to override cluster default

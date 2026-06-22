@@ -1,0 +1,14 @@
+apiVersion: v2
+name: agent-recorder
+description: Agent Recorder SDK — production observability for AI agents
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - ai
+  - agents
+  - observability
+  - tracing
+home: https://github.com/ramesh152/agent-recorder-sdk
+maintainers:
+  - name: ramesh152

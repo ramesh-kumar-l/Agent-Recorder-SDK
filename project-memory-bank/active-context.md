@@ -3,13 +3,14 @@
 _The compressed "save state." Read this first on resume, after the numbered
 memory-bank files. Update before ending any major feature._
 
-_Last updated: 2026-06-22 — Phase 8 Performance & Scale: COMPLETE. 245 tests green._
+_Last updated: 2026-06-22 — Phase 9 Multi-Tenant SaaS: COMPLETE. 293 tests green._
 
 ## Where we are
-**Phase 8 — Performance & Scale: COMPLETE.** Connection pooling, async write
-path, W3C TraceContext propagation, and OTel bridge are all implemented, tested,
-and verified. 245 tests pass; ruff clean; mypy --strict clean (106 source files).
-**STOP — awaiting approval before Phase 9.**
+**Phase 9 — Multi-Tenant SaaS / Production Ops: COMPLETE.** Tenant isolation
+(TenantRoutingStore, X-Tenant-Id header), rate limiting (token bucket, 429),
+Prometheus /metrics endpoint, W3C distributed trace correlation, and Helm/k8s
+manifests all implemented, tested, and verified. 293 tests pass; ruff clean;
+mypy --strict clean (115 source files). **All 9 phases are now complete.**
 
 Prior: **Phase 7 — Enterprise: COMPLETE.** RBAC, retention/erasure, Postgres/S3
 adapters, encryption-at-rest, audit trail, and compliance export. 188 tests.
@@ -127,12 +128,51 @@ confirmed green: 123 passed before Phase 7. See ADR-0008.
   connection pooling deferred.
 - Phase 7 composition in separate `enterprise.py` (mirrors `config.py`).
 
+## What exists now (Phase 9 additions)
+
+### Multi-Tenant (`sdk/agent_recorder/adapters/multi_tenant/`)
+- `routing_store.py` — `TenantRoutingStore` (thread-local `activate(tenant_id)`;
+  per-tenant store factories; double-checked lock; `tenants()` list);
+  `make_local_json_routing_store(base_path)` / `make_default_activated_store()`
+
+### Rate Limiting (`sdk/agent_recorder/adapters/rate_limit/`)
+- `token_bucket.py` — `_Bucket` (stdlib time.monotonic, O(1));
+  `TokenBucketRateLimiter` (lazy per-principal buckets, thread-safe)
+
+### Metrics (`sdk/agent_recorder/adapters/metrics/`)
+- `registry.py` — `MetricsRegistry` (counters + gauges; thread-safe RLock;
+  `render()` → Prometheus text format); `_metric_line()` helper
+
+### Server additions
+- `server/metrics_handler.py` — `/metrics` public handler (text/plain response)
+- `server/routes.py` — `/metrics` route (no permission required)
+- `server/app.py` — rate limit middleware (429 + Retry-After); tenant activation
+  (X-Tenant-Id → routing_store.activate); W3C traceparent extraction + X-Trace-Id
+  response header; metrics tracking per request; text/plain /metrics response
+
+### Domain / Ports
+- `domain/tenant.py` — `TenantId` alias + `validate_tenant_id()`; `DEFAULT_TENANT`
+- `ports/rate_limiter.py` — `RateLimiter` Protocol (runtime_checkable)
+
+### Config extensions
+- `Config.multi_tenant_enabled: bool = False`
+- `Config.rate_limit_rps: float = 0.0` — >0 enables token bucket
+- `Config.metrics_enabled: bool = True` — expose /metrics
+
+### k8s + Helm
+- `deploy/k8s/` — Deployment (non-root, probes, Prometheus annotations),
+  Service, ConfigMap, PVC
+- `deploy/helm/` — Chart.yaml, values.yaml, templates/ (deployment, service,
+  configmap, _helpers.tpl)
+
+### Tests (48 new, 293 total)
+- `tests/unit/test_tenant_store.py` — 11 tests
+- `tests/unit/test_rate_limiter.py` — 11 tests
+- `tests/unit/test_metrics.py` — 15 tests
+- `tests/integration/test_multi_tenant_api.py` — 11 live-server tests
+
 ## What's next
-**Phase 9 — Multi-Tenant SaaS** (gated on explicit approval):
-- Tenant isolation (per-tenant store / namespace)
-- Rate limiting (token bucket per principal)
-- `/metrics` endpoint (Prometheus text format)
-- Helm chart / k8s manifests for hosted deployment
+**All 9 phases are complete.** No further phases planned.
 
 ## How to run
 ```bash

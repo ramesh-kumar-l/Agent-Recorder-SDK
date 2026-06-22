@@ -71,6 +71,10 @@ class Config:
     write_buffer_workers: int = 0  # >0 enables async write path
     otel_endpoint: str = ""  # OTLP/HTTP endpoint, e.g. http://localhost:4318/v1/traces
     otel_service_name: str = "agent-recorder"  # OTel resource service.name
+    # -- Phase 9 (multi-tenant SaaS / production ops) ---------------------
+    multi_tenant_enabled: bool = False  # enable X-Tenant-Id routing
+    rate_limit_rps: float = 0.0  # >0 enables per-principal token-bucket rate limiting
+    metrics_enabled: bool = True  # expose /metrics in Prometheus text format
 
     def validate(self) -> None:
         if self.store not in _STORES:

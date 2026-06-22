@@ -1,0 +1,18 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "agent-recorder.fullname" . }}-config
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "agent-recorder.labels" . | nindent 4 }}
+data:
+  AGENT_RECORDER_STORE: {{ .Values.config.store | quote }}
+  AGENT_RECORDER_PATH: {{ .Values.config.path | quote }}
+  AGENT_RECORDER_EXPORT: {{ .Values.config.export | quote }}
+  AGENT_RECORDER_POOL_SIZE: {{ .Values.config.poolSize | quote }}
+  AGENT_RECORDER_WRITE_BUFFER_WORKERS: {{ .Values.config.writeBufferWorkers | quote }}
+  AGENT_RECORDER_OTEL_ENDPOINT: {{ .Values.config.otelEndpoint | quote }}
+  AGENT_RECORDER_OTEL_SERVICE_NAME: {{ .Values.config.otelServiceName | quote }}
+  AGENT_RECORDER_MULTI_TENANT: {{ .Values.config.multiTenant | quote }}
+  AGENT_RECORDER_RATE_LIMIT_RPS: {{ .Values.config.rateLimitRps | quote }}
+  AGENT_RECORDER_METRICS_ENABLED: {{ .Values.config.metricsEnabled | quote }}

@@ -1,0 +1,72 @@
+replicaCount: 1
+
+image:
+  repository: agent-recorder
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8787
+
+ingress:
+  enabled: false
+  className: ""
+  host: agent-recorder.local
+  tlsSecretName: ""
+
+persistence:
+  enabled: true
+  size: 10Gi
+  # storageClassName: ""  # leave empty to use cluster default
+
+config:
+  store: sqlite
+  path: /data
+  export: json
+  poolSize: "4"
+  writeBufferWorkers: "2"
+  otelEndpoint: ""
+  otelServiceName: agent-recorder
+  multiTenant: "false"
+  rateLimitRps: "0"
+  metricsEnabled: "true"
+
+# Encryption key for Fernet at-rest encryption.
+# Set via --set secrets.encryptionKey=<base64-fernet-key> or a pre-existing Secret.
+secrets:
+  encryptionKey: ""
+  existingSecret: ""  # name of an existing Secret (skips creating one)
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+podAnnotations:
+  prometheus.io/scrape: "true"
+  prometheus.io/port: "8787"
+  prometheus.io/path: "/metrics"
+
+podSecurityContext:
+  runAsNonRoot: true
+  runAsUser: 1000
+  fsGroup: 1000
+
+livenessProbe:
+  httpGet:
+    path: /api/health
+    port: 8787
+  initialDelaySeconds: 5
+  periodSeconds: 10
+
+readinessProbe:
+  httpGet:
+    path: /api/health
+    port: 8787
+  initialDelaySeconds: 2
+  periodSeconds: 5

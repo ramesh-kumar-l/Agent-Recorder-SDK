@@ -10,10 +10,13 @@ See project-memory-bank/13-api-contracts.md.
 from __future__ import annotations
 
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from agent_recorder.adapters.metrics.registry import MetricsRegistry
+from agent_recorder.adapters.multi_tenant.routing_store import TenantRoutingStore
+from agent_recorder.adapters.rate_limit.token_bucket import TokenBucketRateLimiter
 from agent_recorder.application.compliance.export import ComplianceExporter
 from agent_recorder.application.config import (
     Config,
@@ -72,6 +75,12 @@ class ApiContext:
     require_auth: bool
     export_dir: str
     anonymous: Principal
+    # -- Phase 9 (multi-tenant SaaS) — all optional for backward compat -------
+    tenant_routing_store: TenantRoutingStore | None = field(default=None)
+    rate_limiter: TokenBucketRateLimiter | None = field(default=None)
+    metrics: MetricsRegistry | None = field(default=None)
+    multi_tenant_enabled: bool = field(default=False)
+    rate_limit_rps: float = field(default=0.0)
 
 
 def build_context(path: str, config: Config | None = None) -> ApiContext:
@@ -81,8 +90,27 @@ def build_context(path: str, config: Config | None = None) -> ApiContext:
     as a synthetic ``anonymous`` admin so the read API matches Phase 6 behaviour
     while still being audited. See adrs/0009-enterprise-rbac.md.
     """
+    from agent_recorder.adapters.metrics.registry import MetricsRegistry
+    from agent_recorder.adapters.multi_tenant.routing_store import (
+        make_local_json_routing_store,
+    )
+    from agent_recorder.adapters.rate_limit.token_bucket import TokenBucketRateLimiter
+
     config = config or Config(path=path)
     sink = build_audit_sink(config)
+
+    routing_store: TenantRoutingStore | None = None
+    if config.multi_tenant_enabled:
+        routing_store = make_local_json_routing_store(config.path)
+
+    rate_limiter: TokenBucketRateLimiter | None = None
+    if config.rate_limit_rps > 0.0:
+        rate_limiter = TokenBucketRateLimiter(config.rate_limit_rps)
+
+    metrics: MetricsRegistry | None = None
+    if config.metrics_enabled:
+        metrics = MetricsRegistry()
+
     return ApiContext(
         recorder=build_recorder(config),
         replay_engine=build_replay_engine(config),
@@ -98,6 +126,11 @@ def build_context(path: str, config: Config | None = None) -> ApiContext:
         require_auth=config.auth_enabled,
         export_dir=str(Path(config.path) / "exports"),
         anonymous=Principal("anonymous", (ADMIN,)),
+        tenant_routing_store=routing_store,
+        rate_limiter=rate_limiter,
+        metrics=metrics,
+        multi_tenant_enabled=config.multi_tenant_enabled,
+        rate_limit_rps=config.rate_limit_rps,
     )
 
 

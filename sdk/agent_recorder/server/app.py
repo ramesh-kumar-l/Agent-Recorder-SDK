@@ -16,6 +16,7 @@ import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, cast
 
+from agent_recorder.adapters.propagation.w3c import extract as w3c_extract
 from agent_recorder.application.config import Config
 from agent_recorder.domain.errors import (
     AuthorizationError,
@@ -24,6 +25,7 @@ from agent_recorder.domain.errors import (
     ReplayError,
 )
 from agent_recorder.domain.rbac import Principal
+from agent_recorder.domain.tenant import DEFAULT_TENANT
 from agent_recorder.server.auth import Route, extract_bearer
 from agent_recorder.server.handlers import ApiContext, build_context
 from agent_recorder.server.routes import ROUTE_TABLE
@@ -71,6 +73,16 @@ class _RequestHandler(BaseHTTPRequestHandler):
     def _handle(self, method: str) -> None:
         from urllib.parse import parse_qs, urlparse
 
+        ctx = self._context
+        # Phase 9: activate per-tenant store for this thread before dispatch.
+        if ctx.multi_tenant_enabled and ctx.tenant_routing_store is not None:
+            tenant_id = self.headers.get("X-Tenant-Id", DEFAULT_TENANT)
+            try:
+                ctx.tenant_routing_store.activate(tenant_id)
+            except ValueError:
+                self._write(400, {"error": f"invalid X-Tenant-Id: {tenant_id!r}"})
+                return
+
         parsed = urlparse(self.path)
         query = {key: values[0] for key, values in parse_qs(parsed.query).items()}
         for regex, route in _BY_METHOD.get(method, []):
@@ -91,6 +103,34 @@ class _RequestHandler(BaseHTTPRequestHandler):
             self._write(*auth)
             return
         principal = auth
+
+        # Phase 9: per-principal rate limiting.
+        if (
+            ctx.rate_limiter is not None
+            and route.permission is not None
+            and not ctx.rate_limiter.is_allowed(principal.id)
+        ):
+            retry = ctx.rate_limiter.retry_after(principal.id)
+            if ctx.metrics is not None:
+                ctx.metrics.increment(
+                    "agent_recorder_rate_limited_total",
+                    {"principal_id": principal.id},
+                    description="Total rate-limited requests per principal",
+                )
+            self.send_response(429)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Retry-After", str(int(retry) + 1))
+            self._cors_headers()
+            self.end_headers()
+            payload = json.dumps({"error": "rate limit exceeded"}).encode()
+            self.wfile.write(payload)
+            return
+
+        # Phase 9: extract W3C traceparent for correlation.
+        traceparent = self.headers.get("traceparent", "")
+        trace_ctx = w3c_extract(dict(self.headers)) if traceparent else None
+        correlation_id = trace_ctx.trace_id if trace_ctx is not None else ""
+
         try:
             if route.permission is not None:
                 ctx.authorizer.require(principal, route.permission)
@@ -105,8 +145,19 @@ class _RequestHandler(BaseHTTPRequestHandler):
         except Exception:  # never crash the server on one bad request
             _log.exception("unhandled error in handler")
             status, body, outcome = 500, {"error": "internal server error"}, "error"
-        self._audit(ctx, route, resource, principal.id, outcome)
-        self._write(status, body)
+
+        self._audit(ctx, route, resource, principal.id, outcome, traceparent=traceparent)
+
+        # Phase 9: track request metrics.
+        if ctx.metrics is not None:
+            ctx.metrics.increment(
+                "agent_recorder_requests_total",
+                {"method": route.method, "status": str(status)},
+                description="Total HTTP requests by method and status",
+            )
+
+        extra_headers = {"X-Trace-Id": correlation_id} if correlation_id else {}
+        self._write(status, body, extra_headers=extra_headers)
 
     def _authenticate(
         self, ctx: ApiContext, route: Route
@@ -126,15 +177,20 @@ class _RequestHandler(BaseHTTPRequestHandler):
         resource: str,
         principal_id: str,
         outcome: str,
+        *,
+        traceparent: str = "",
     ) -> None:
-        if route.permission is None:  # public routes (health) are not audited
+        if route.permission is None:  # public routes (health, metrics) are not audited
             return
+        detail: dict[str, Any] = {"method": route.method}
+        if traceparent:
+            detail["traceparent"] = traceparent
         ctx.audit_logger.record(
             principal_id=principal_id,
             action=route.action,
             resource=resource,
             outcome=outcome,
-            method=route.method,
+            **detail,
         )
 
     def _drain_body(self) -> None:
@@ -142,11 +198,26 @@ class _RequestHandler(BaseHTTPRequestHandler):
         if length > 0:
             self.rfile.read(length)
 
-    def _write(self, status: int, body: dict[str, Any]) -> None:
-        payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+    def _write(
+        self,
+        status: int,
+        body: dict[str, Any],
+        extra_headers: dict[str, str] | None = None,
+    ) -> None:
+        # Phase 9: /metrics returns Prometheus text, not JSON.
+        prom_text = body.get("_prometheus_text") if isinstance(body, dict) else None
+        if prom_text is not None:
+            payload = str(prom_text).encode("utf-8")
+            content_type = "text/plain; version=0.0.4; charset=utf-8"
+        else:
+            payload = json.dumps(body, ensure_ascii=False).encode("utf-8")
+            content_type = "application/json; charset=utf-8"
         self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(payload)))
+        if extra_headers:
+            for k, v in extra_headers.items():
+                self.send_header(k, v)
         self._cors_headers()
         self.end_headers()
         self.wfile.write(payload)

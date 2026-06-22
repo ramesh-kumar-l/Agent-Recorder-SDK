@@ -8,11 +8,12 @@ probes need no token. See adrs/0009-enterprise-rbac.md.
 from __future__ import annotations
 
 from agent_recorder.domain.rbac import Permission
-from agent_recorder.server import admin_handlers, handlers
+from agent_recorder.server import admin_handlers, handlers, metrics_handler
 from agent_recorder.server.auth import Route
 
 ROUTE_TABLE: list[Route] = [
     Route("GET", "/api/health", None, "health", handlers.health),
+    Route("GET", "/metrics", None, "metrics", metrics_handler.get_metrics),
     Route("GET", "/api/traces", Permission.READ, "trace.list", handlers.list_traces),
     Route("GET", "/api/traces/{id}", Permission.READ, "trace.read", handlers.get_trace),
     Route(

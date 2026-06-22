@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: agent-recorder
+  namespace: agent-recorder
+  labels:
+    app.kubernetes.io/name: agent-recorder
+    app.kubernetes.io/version: "0.1.0"
+spec:
+  replicas: 1
+  # ReadWriteOnce PVC: only 1 replica can write; use postgres store for multi-replica.
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: agent-recorder
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: agent-recorder
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8787"
+        prometheus.io/path: "/metrics"
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        fsGroup: 1000
+      containers:
+        - name: agent-recorder
+          image: agent-recorder:0.1.0
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 8787
+              protocol: TCP
+          envFrom:
+            - configMapRef:
+                name: agent-recorder-config
+          env:
+            # Fernet key from a Secret (only required when encryption is enabled)
+            - name: AGENT_RECORDER_ENCRYPTION_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: agent-recorder-secrets
+                  key: encryption-key
+                  optional: true
+          volumeMounts:
+            - name: data
+              mountPath: /data
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          livenessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /api/health
+              port: http
+            initialDelaySeconds: 2
+            periodSeconds: 5
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: agent-recorder-data

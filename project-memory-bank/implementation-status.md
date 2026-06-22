@@ -268,9 +268,41 @@ STOP — awaiting approval before Phase 9.
 - [x] All wired into `Config` composition root (additive, no breaking changes).
 - [x] ruff + mypy(strict) + full pytest (245) green.
 
-## Phase 9 — Multi-Tenant SaaS ⏭️
-**Exit (proposed):** Tenant isolation, rate limiting, metrics endpoint,
-Helm chart / k8s manifests, distributed tracing correlation.
+## Phase 9 — Multi-Tenant SaaS ✅
+
+**Built:**
+- Tenant isolation: `TenantRoutingStore` (thread-local per-request activation);
+  `make_local_json_routing_store()` / `make_default_activated_store()` factories;
+  `X-Tenant-Id` header extraction in server; per-tenant stores at
+  `{path}/tenants/{tenant_id}/`; `validate_tenant_id()` in domain.
+- Rate limiting: `TokenBucketRateLimiter` (O(1), stdlib `time.monotonic()`);
+  per-principal `_Bucket` (lazy, double-checked lock); HTTP 429 with `Retry-After`
+  header; `Config.rate_limit_rps` wires it.
+- Metrics endpoint: `MetricsRegistry` (thread-safe, Prometheus text format, stdlib
+  only); `/metrics` public route; `agent_recorder_requests_total{method,status}`,
+  `agent_recorder_rate_limited_total{principal_id}`; `Config.metrics_enabled`.
+- Distributed tracing correlation: W3C `traceparent` extracted from every request
+  (using Phase 8 `w3c.py`); forwarded into `AuditLogger.record()` `detail` kwarg;
+  `X-Trace-Id` response header; no AuditEvent schema change.
+- k8s manifests: `deploy/k8s/` — Deployment, Service, ConfigMap, PVC; non-root
+  securityContext; liveness/readiness probes; Prometheus annotations.
+- Helm chart: `deploy/helm/` — Chart.yaml, values.yaml, templates/deployment.yaml,
+  templates/service.yaml, templates/configmap.yaml, templates/_helpers.tpl.
+- ADR-0012 documents all four design decisions.
+- Tests (48 new, 293 total green): 11 tenant store + 11 rate limiter + 15 metrics +
+  11 multi-tenant integration.
+- ruff clean; mypy --strict clean (115 source files).
+
+**Exit criteria — all met:**
+- [x] Tenant isolation: per-tenant TraceStore, directory-level separation, 400 on
+      invalid tenant ID, X-Tenant-Id header routing.
+- [x] Rate limiting: token bucket per principal, 429 + Retry-After on exceeded.
+- [x] Metrics endpoint: /metrics (Prometheus text), request counters, rate-limit
+      counters; no auth required; zero new deps.
+- [x] k8s manifests: Deployment + Service + ConfigMap + PVC.
+- [x] Helm chart: fully parameterized values.yaml + templates.
+- [x] Distributed tracing correlation: W3C traceparent → audit detail + X-Trace-Id.
+- [x] ruff + mypy(strict) + full pytest (293) green.
 
 ## Standing guardrails
 Additive only · no breaking changes · never rebuild SCP · STOP after each phase
